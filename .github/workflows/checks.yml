@@ -27,8 +27,20 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 24
+      - run: npm ci
+        working-directory: mail
       - run: npm test
         working-directory: mail
+      - run: npm run typecheck
+        working-directory: mail
+      - name: dist matches src
+        working-directory: mail
+        run: |
+          npm run build
+          test -z "$(git status --porcelain -- dist)" || { git status --porcelain -- dist; git diff -- dist | head -50; exit 1; }
+      - name: built package loads
+        working-directory: mail
+        run: node -e "import('./dist/index.js').then((m) => console.log(Object.keys(m).sort().join(' ')))"
   deny:
     runs-on: ubuntu-latest
     timeout-minutes: 30
