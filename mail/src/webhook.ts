@@ -1,4 +1,5 @@
-export type WebhookHeaders = { id?: string | null; timestamp?: string | null; signature?: string | null } | Headers;
+// the three svix fields, or anything with a get like Headers (Request.headers, Hono's c.req.raw.headers)
+export type WebhookHeaders = { id?: string | null; timestamp?: string | null; signature?: string | null } | { get(name: string): string | null | undefined };
 
 export type WebhookOptions = {
   // milliseconds since the epoch; for tests
@@ -9,7 +10,7 @@ export type WebhookOptions = {
 const encoder = new TextEncoder();
 const MAX_SIGNATURES = 10;
 
-function unbase64(s: string): Uint8Array | null {
+function unbase64(s: string): Uint8Array<ArrayBuffer> | null {
   if (!/^[A-Za-z0-9+/]+={0,2}$/.test(s)) return null;
   try {
     return Uint8Array.from(atob(s), (ch) => ch.charCodeAt(0));
@@ -20,13 +21,13 @@ function unbase64(s: string): Uint8Array | null {
 
 // Resend signs with Svix: HMAC-SHA256 over "id.timestamp.body" with the bytes behind the whsec_ secret.
 // `body` must be the raw request text, not re-serialised JSON.
-export async function verifyWebhook(body: string, headers: WebhookHeaders, secret: string, o: WebhookOptions = {}): Promise<boolean> {
+export async function verifyWebhook(body: string, headers: WebhookHeaders, secret: string | null | undefined, o: WebhookOptions = {}): Promise<boolean> {
   const h =
-    headers instanceof Headers
+    "get" in headers && typeof headers.get === "function"
       ? { id: headers.get("svix-id"), timestamp: headers.get("svix-timestamp"), signature: headers.get("svix-signature") }
       : headers;
   const { id, timestamp, signature } = h;
-  if (!id || !timestamp || !signature || !secret.startsWith("whsec_")) return false;
+  if (!id || !timestamp || !signature || typeof secret !== "string" || !secret.startsWith("whsec_")) return false;
   if (!/^\d{1,12}$/.test(timestamp)) return false;
   const now = o.now ?? Date.now();
   if (Math.abs(now - Number(timestamp) * 1000) > (o.toleranceMs ?? 300_000)) return false;

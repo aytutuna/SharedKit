@@ -80,3 +80,25 @@ test("only the first ten entries are looked at", async () => {
   const junk = Array.from({ length: 10 }, () => "v1,AAAA").join(" ");
   assert.equal(await check({ signature: `${junk} ${good}` }), false);
 });
+
+test("Svix's published test vector", async () => {
+  const headers = {
+    id: "msg_p5jXN8AQM9LWM0D4loKWxJek",
+    timestamp: "1614265330",
+    signature: "v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=",
+  };
+  const vector = "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw";
+  const text = '{"test": 2432232314}';
+  const now = 1614265330_000;
+  assert.equal(await verifyWebhook(text, headers, vector, { now }), true);
+  assert.equal(await verifyWebhook(text.replace("2432", "2433"), headers, vector, { now }), false);
+  assert.equal(await verifyWebhook(text, headers, vector, { now: now + 301_000 }), false);
+});
+
+test("a missing secret is false, and any object with get works as headers", async () => {
+  assert.equal(await verifyWebhook(body, { id: "a", timestamp: stamp, signature: "v1,AAAA" }, undefined, { now: NOW }), false);
+  assert.equal(await verifyWebhook(body, { id: "a", timestamp: stamp, signature: "v1,AAAA" }, null, { now: NOW }), false);
+  const signature = await sign("msg_1", stamp, body);
+  const map = new Map([["svix-id", "msg_1"], ["svix-timestamp", stamp], ["svix-signature", signature]]);
+  assert.equal(await verifyWebhook(body, { get: (n) => map.get(n) }, secret, { now: NOW }), true);
+});
