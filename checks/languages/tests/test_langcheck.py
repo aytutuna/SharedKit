@@ -28,6 +28,13 @@ class Literal(unittest.TestCase):
         t = self.parse("{ a: 'one ' + 'two', b: 'caf\\u00e9\\n' }")
         self.assertEqual(t, {"a": "one two", "b": "café\n"})
 
+    def test_malformed_input_is_an_error_not_a_hang(self):
+        bad = ["{ a: [ } ] }", "{ a: 'b' ] }", "{ a: 'x\\u12' }", "{ a: 'x\\u{zz}' }", "{ a: 'open }",
+               "{ a: " + "[" * 300 + " }", "{ a: " + "{ b: " * 300]
+        for text in bad:
+            with self.assertRaises(jsliteral.LiteralError, msg=text[:20]):
+                self.parse(text)
+
     def test_functions_and_calls_are_opaque_and_do_not_break_the_next_key(self):
         t = self.parse("{ f: (v, t) => v.r ? t('a, b', v) + ',' : 'J', g: v => { return [1, 2]; }, h(x) { return 'q'; }, z: 'ok' }")
         self.assertEqual(t, {"f": None, "g": None, "h": None, "z": "ok"})

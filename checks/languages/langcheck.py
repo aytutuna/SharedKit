@@ -148,7 +148,10 @@ def const_pattern(name):
 
 
 def read_js(path, patterns, section):
-    table = jsliteral.find_object(path.read_text(encoding="utf-8"), patterns)
+    try:
+        table = jsliteral.find_object(path.read_text(encoding="utf-8"), patterns)
+    except jsliteral.LiteralError as err:
+        raise SystemExit(f"{path}: {err}")
     if table is None:
         raise SystemExit(f"{path}: no string table found")
     return flatten(pick(table, section)) if section else flatten(table)
