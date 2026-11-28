@@ -35,15 +35,32 @@ if [ -n "$missing" ]; then
   exit 1
 fi
 
+# Dry runs print the commands with the generated and the .p12 passwords hidden.
 run() {
-  if [ -n "$dry" ]; then printf '+'; printf ' %q' "$@"; printf '\n'; else "$@"; fi
+  if [ -n "$dry" ]; then
+    printf '+'
+    for a in "$@"; do
+      if [ "$a" = "$pass" ] || [ "$a" = "$MACOS_CERT_P12_PASSWORD" ]; then a='***'; fi
+      printf ' %q' "$a"
+    done
+    printf '\n'
+  else
+    "$@"
+  fi
 }
 sha256() { if command -v shasum >/dev/null; then shasum -a 256 "$@"; else sha256sum "$@"; fi; }
 
 work=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/macdl.XXXXXX")
 keychain=$work/signing.keychain-db
-trap 'security delete-keychain "$keychain" >/dev/null 2>&1 || true; rm -rf "$work"' EXIT
 pass=$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')
+searched=0
+saved=()
+cleanup() {
+  if [ "$searched" = 1 ]; then security list-keychains -d user -s ${saved[@]+"${saved[@]}"} >/dev/null 2>&1 || true; fi
+  security delete-keychain "$keychain" >/dev/null 2>&1 || true
+  rm -rf "$work"
+}
+trap cleanup EXIT
 key=$work/AuthKey_$APPSTORE_KEY_ID.p8
 identity="Developer ID Application"
 notary=(--key "$key" --key-id "$APPSTORE_KEY_ID" --issuer "$APPSTORE_ISSUER_ID")
@@ -54,15 +71,26 @@ if [ -z "$dry" ]; then
   printf '%s\n' "$APPSTORE_PRIVATE_KEY" > "$key"
 fi
 run security create-keychain -p "$pass" "$keychain"
-run security set-keychain-settings -lut 3600 "$keychain"
+run security set-keychain-settings -lut 21600 "$keychain"
 run security unlock-keychain -p "$pass" "$keychain"
 run security import "$work/cert.p12" -P "$MACOS_CERT_P12_PASSWORD" -T /usr/bin/codesign -t cert -f pkcs12 -k "$keychain"
 run security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$pass" "$keychain"
-run security list-keychains -d user -s "$keychain"
+# Put the new keychain first without dropping the user's own; cleanup puts the old list back.
+if [ -z "$dry" ]; then
+  while IFS= read -r line; do
+    line=${line//\"/}
+    line=${line#"${line%%[![:space:]]*}"}
+    [ -z "$line" ] || saved+=("$line")
+  done < <(security list-keychains -d user)
+  searched=1
+fi
+run security list-keychains -d user -s "$keychain" ${saved[@]+"${saved[@]}"}
 
+# Nested code keeps the entitlements and requirements it was built with, so an appex stays sandboxed;
+# the main app gets the entitlements file given on the command line, if any.
 sign() { # <path> [entitlements]
   local args=(codesign --force --options runtime --timestamp --keychain "$keychain" --sign "$identity")
-  [ -z "${2:-}" ] || args+=(--entitlements "$2")
+  if [ -n "${2:-}" ]; then args+=(--entitlements "$2"); else args+=(--preserve-metadata=entitlements,requirements); fi
   run "${args[@]}" "$1"
 }
 
