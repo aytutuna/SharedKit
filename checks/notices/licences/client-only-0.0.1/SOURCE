@@ -1,1 +1,2 @@
-no licence file published; text built from the package's SPDX id and author (the package has no repository link and ships no licence file)
+https://raw.githubusercontent.com/facebook/react/v18.2.0/LICENSE
+client-only has no licence file and its package.json names the React repository (bugs, homepage); this is React's MIT LICENSE at v18.2.0, the release current when 0.0.1 was published (2022-09-03)
