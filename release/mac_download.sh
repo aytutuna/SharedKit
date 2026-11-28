@@ -2,7 +2,7 @@
 # Signs a built Mac app with a Developer ID certificate, notarizes and staples it, and writes a zip (and
 # a dmg) with a SHA-256 file to a folder. It uploads nothing.
 #   mac_download.sh --app <App.app> --name <Name> --version <x.y.z> --out <dir>
-#       [--entitlements <file>] [--dmg] [--dry-run]
+#       [--entitlements <file>] [--nested-entitlements <path in app>=<file>]... [--dmg] [--dry-run]
 # Environment: MACOS_CERT_P12_BASE64 and MACOS_CERT_P12_PASSWORD (the Developer ID Application .p12),
 # and APPSTORE_KEY_ID, APPSTORE_ISSUER_ID, APPSTORE_PRIVATE_KEY (the team API key, for notarytool).
 # Nested code is signed first, deepest first, then the app; the hardened runtime and a timestamp are on.
@@ -10,6 +10,7 @@
 set -euo pipefail
 
 app= name= version= out= ent= dmg= dry=
+nested=()
 while [ $# -gt 0 ]; do
   case $1 in
     --app) app=${2%/}; shift 2 ;;
@@ -17,6 +18,7 @@ while [ $# -gt 0 ]; do
     --version) version=$2; shift 2 ;;
     --out) out=$2; shift 2 ;;
     --entitlements) ent=$2; shift 2 ;;
+    --nested-entitlements) nested+=("$2"); shift 2 ;;
     --dmg) dmg=1; shift ;;
     --dry-run) dry=1; shift ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
@@ -86,8 +88,10 @@ if [ -z "$dry" ]; then
 fi
 run security list-keychains -d user -s "$keychain" ${saved[@]+"${saved[@]}"}
 
-# Nested code keeps the entitlements and requirements it was built with, so an appex stays sandboxed;
-# the main app gets the entitlements file given on the command line, if any.
+# Nested code keeps the entitlements and requirements it was signed with, which are lost if the build
+# left it unsigned; --nested-entitlements path=file (path relative to the app, e.g.
+# Contents/PlugIns/E.appex=E.entitlements) signs that bundle with the file instead. The main app gets
+# the entitlements file given on the command line, if any.
 sign() { # <path> [entitlements]
   local args=(codesign --force --options runtime --timestamp --keychain "$keychain" --sign "$identity")
   if [ -n "${2:-}" ]; then args+=(--entitlements "$2"); else args+=(--preserve-metadata=entitlements,requirements); fi
@@ -96,7 +100,13 @@ sign() { # <path> [entitlements]
 
 if [ -z "$dry" ] && [ -d "$app/Contents" ]; then
   # Deepest first, so an outer bundle is sealed over signed contents.
-  while IFS= read -r path; do sign "$path"; done < <(
+  while IFS= read -r path; do
+    file=
+    for pair in ${nested[@]+"${nested[@]}"}; do
+      [ "$app/${pair%%=*}" = "$path" ] && file=${pair#*=}
+    done
+    sign "$path" "$file"
+  done < <(
     find "$app/Contents" \( -name '*.dylib' -o -name '*.so' -o -name '*.framework' -o -name '*.xpc' -o -name '*.appex' -o -name '*.app' \) -print |
       awk '{ print length($0) "\t" $0 }' | sort -rn | cut -f 2-)
 fi
@@ -127,6 +137,7 @@ run ditto -c -k --keepParent "$app" "$out/$base.zip"
 files=("$base.zip")
 if [ -n "$dmg" ]; then
   run hdiutil create -volname "$name" -srcfolder "$app" -ov -format UDZO "$out/$base.dmg"
+  run security unlock-keychain -p "$pass" "$keychain"
   sign "$out/$base.dmg"
   notarize "$out/$base.dmg"
   run xcrun stapler staple "$out/$base.dmg"
