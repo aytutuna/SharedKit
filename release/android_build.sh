@@ -63,10 +63,9 @@ fi
 if [ -n "$aab" ]; then
   src=$(newest "$project/$module/build/outputs/bundle/release/"*.aab)
   [ -n "$src" ] || { echo "No release AAB was built." >&2; exit 1; }
-  if command -v jarsigner >/dev/null && ! jarsigner -verify "$src" >/dev/null 2>&1; then
-    echo "The release AAB is not signed: $src" >&2
-    exit 1
-  fi
+  # jarsigner exits 0 for an unsigned bundle and says so only in its output.
+  verified=$("${JARSIGNER:-jarsigner}" -verify "$src" 2>&1) || { echo "jarsigner failed on $src" >&2; exit 1; }
+  grep -qx 'jar verified\.' <<<"$verified" || { echo "The release AAB is not signed: $src" >&2; exit 1; }
   cp "$src" "$out/$name-$version.aab"
   files+=("$name-$version.aab")
 fi

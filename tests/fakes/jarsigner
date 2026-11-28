@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Like the real tool: exit 0 either way, the verdict is in the output.
 echo "jarsigner $*" >> "$FAKE_LOG"
-grep -q unsigned "$2" && exit 1
+if grep -q unsigned "$2"; then echo "jar is unsigned."; else echo "jar verified."; echo; echo "Warning:"; fi
 exit 0

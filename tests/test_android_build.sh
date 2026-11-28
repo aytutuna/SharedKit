@@ -16,7 +16,7 @@ dir=$(dirname "$0")
 mkdir -p "$dir/app/build/outputs/apk/release" "$dir/app/build/outputs/bundle/release"
 suffix=release; [ -z "${FAKE_UNSIGNED:-}" ] || suffix=release-unsigned
 echo apk > "$dir/app/build/outputs/apk/release/app-$suffix.apk"
-echo aab > "$dir/app/build/outputs/bundle/release/app-release.aab"
+echo "${FAKE_AAB:-aab}" > "$dir/app/build/outputs/bundle/release/app-release.aab"
 G
 chmod +x "$proj/gradlew"
 fails=0
@@ -39,6 +39,13 @@ check unsigned-refused "$([ $? = 1 ] && grep -q 'unsigned' "$tmp/stdout" && [ ! 
 rm -rf "$proj/app"
 FAKE_APKSIGNER=bad bash "$script" --project "$proj" --name App --version 3 --out "$tmp/o3" --apk > "$tmp/stdout" 2>&1
 check bad-signature-refused "$([ $? = 1 ] && grep -q 'apksigner refused' "$tmp/stdout"; echo $?)"
+
+rm -rf "$proj/app"
+FAKE_AAB=unsigned bash "$script" --project "$proj" --name App --version 5 --out "$tmp/o5" --aab > "$tmp/stdout" 2>&1
+check unsigned-aab-refused "$([ $? = 1 ] && grep -q 'AAB is not signed' "$tmp/stdout" && [ ! -e "$tmp/o5/App-5.aab" ]; echo $?)"
+rm -rf "$proj/app"
+JARSIGNER=no-such-tool bash "$script" --project "$proj" --name App --version 6 --out "$tmp/o6" --aab > "$tmp/stdout" 2>&1
+check missing-jarsigner-refused "$([ $? = 1 ] && grep -q 'jarsigner failed' "$tmp/stdout"; echo $?)"
 
 : > "$FAKE_LOG"
 out=$(bash "$script" --project "$proj" --name App --version 4 --out "$tmp/o4" --aab --dry-run)
