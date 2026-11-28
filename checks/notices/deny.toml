@@ -20,7 +20,7 @@ allow = [
 ]
 confidence-threshold = 0.93
 
-# the apps' own crates carry the PolyForm Noncommercial licence file and are never published
+# the apps' own crates carry their all-rights-reserved LICENSE and are never published
 [licenses.private]
 ignore = true
 
