@@ -58,7 +58,7 @@ export declare class AddressCore {
         typed: string;
         canonical: string;
     }): Promise<Sent | "none">;
-    notifyChange(to: string, text: string): Promise<boolean>;
+    notifyChange(to: string, kind: "changing" | "changed", other: string): Promise<boolean>;
     takeCode(purpose: Purpose, code: unknown, canonical: string, caller: string, only?: Record<string, string>, now?: number, keep?: boolean): Promise<Taken>;
     dropCode(purpose: Purpose): Promise<void>;
     bindAccount(id: string, mailTo: string): Promise<boolean>;

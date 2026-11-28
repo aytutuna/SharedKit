@@ -1,7 +1,7 @@
 import { sha256, toBase64Url } from "./b64.ts";
 import { burnPasswordTime, equal, verifyPassword, type PasswordRecord } from "./password.ts";
 import type { Deps, Store } from "./store.ts";
-import { DAY, MINUTE, bytes, emptyWindow, windowAdd, windowFull, type Window } from "./util.ts";
+import { DAY, MINUTE, bytes, checkBrand, emptyWindow, windowAdd, windowFull, type Window } from "./util.ts";
 
 const SESSION_IDLE_MS = 30 * DAY;
 const SESSION_MAX_MS = 180 * DAY;
@@ -74,7 +74,7 @@ export class AccountCore {
 
   private clock = () => this.deps.now?.() ?? Date.now();
   private get brand() {
-    return this.deps.brand?.() ?? "Lazy";
+    return checkBrand(this.deps.brand?.() ?? "Lazy");
   }
 
   private async save(): Promise<void> {

@@ -1,5 +1,11 @@
 export const MINUTE = 60_000;
 export const DAY = 86_400_000;
+// The name the mails give the account: short, one line, no control characters.
+export function checkBrand(name) {
+    if (name.trim() === "" || name.length > 40 || /\p{C}/u.test(name))
+        throw new Error("the brand is empty, longer than 40 characters or has control characters");
+    return name;
+}
 export const bytes = (s) => new TextEncoder().encode(s);
 export async function hmac(key, text) {
     const k = await crypto.subtle.importKey("raw", bytes(key), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);

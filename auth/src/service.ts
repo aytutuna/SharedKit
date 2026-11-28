@@ -44,8 +44,6 @@ export interface ServiceConfig {
   // Key for the sign-in nonces.
   nonceKey?: string;
   stages?: number;
-  // The name the mails give the account; Lazy when absent. Pass the same name in Deps.brand.
-  brand?: string;
   // How a slowed answer waits; real time unless a test says otherwise.
   sleep?(ms: number): Promise<void>;
   now?(): number;
@@ -327,7 +325,7 @@ export class AccountService {
     if (!taken.ok || taken.extra !== s.account) return "bad";
     await previous.port.dropCode("emailold");
     await a.port.dropCode(`email:${s.account}`);
-    if (!(await previous.port.notifyChange(old!, `The email of your ${this.cfg.brand ?? "Lazy"} account is being changed to ${taken.mailTo}. If that was not you, change your password now and sign the other sessions out.`))) return "mail-failed";
+    if (!(await previous.port.notifyChange(old!, "changing", taken.mailTo))) return "mail-failed";
     // The old address is let go first, so a stop half way leaves an address unbound, never one bound to nothing.
     if (previous.canonical !== a.canonical) await previous.port.unbind(s.account);
     if (!(await a.port.bindAccount(s.account, taken.mailTo))) {
@@ -335,7 +333,7 @@ export class AccountService {
       return "bad";
     }
     await account.setEmail(taken.mailTo, s.session);
-    await a.port.notifyChange(taken.mailTo, `This address is now the email of your ${this.cfg.brand ?? "Lazy"} account, which was ${old}.`);
+    await a.port.notifyChange(taken.mailTo, "changed", old!);
     return "ok";
   }
 

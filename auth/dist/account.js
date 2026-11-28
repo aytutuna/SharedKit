@@ -1,6 +1,6 @@
 import { sha256, toBase64Url } from "./b64.js";
 import { burnPasswordTime, equal, verifyPassword } from "./password.js";
-import { DAY, MINUTE, bytes, emptyWindow, windowAdd, windowFull } from "./util.js";
+import { DAY, MINUTE, bytes, checkBrand, emptyWindow, windowAdd, windowFull } from "./util.js";
 const SESSION_IDLE_MS = 30 * DAY;
 const SESSION_MAX_MS = 180 * DAY;
 const SEEN_REFRESH_MS = 3_600_000;
@@ -27,7 +27,7 @@ export class AccountCore {
     }
     clock = () => this.deps.now?.() ?? Date.now();
     get brand() {
-        return this.deps.brand?.() ?? "Lazy";
+        return checkBrand(this.deps.brand?.() ?? "Lazy");
     }
     async save() {
         await this.store.put(this.s);

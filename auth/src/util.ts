@@ -1,6 +1,12 @@
 export const MINUTE = 60_000;
 export const DAY = 86_400_000;
 
+// The name the mails give the account: short, one line, no control characters.
+export function checkBrand(name: string): string {
+  if (name.trim() === "" || name.length > 40 || /\p{C}/u.test(name)) throw new Error("the brand is empty, longer than 40 characters or has control characters");
+  return name;
+}
+
 export const bytes = (s: string) => new TextEncoder().encode(s);
 
 export async function hmac(key: string, text: string): Promise<string> {

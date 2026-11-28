@@ -1,5 +1,5 @@
 import { equal } from "./password.js";
-import { CallerCounts, DAY, MINUTE, bytes, emptyWindow, hmac, randomDigits, windowAdd, windowFull, windowIdle } from "./util.js";
+import { CallerCounts, DAY, MINUTE, bytes, checkBrand, emptyWindow, hmac, randomDigits, windowAdd, windowFull, windowIdle } from "./util.js";
 const CODE_MS = 10 * MINUTE;
 const SENDS_PER_WINDOW = 3;
 const SENDS_PER_DAY = 10;
@@ -36,7 +36,7 @@ export class AddressCore {
     }
     clock = () => this.deps.now?.() ?? Date.now();
     get brand() {
-        return this.deps.brand?.() ?? "Lazy";
+        return checkBrand(this.deps.brand?.() ?? "Lazy");
     }
     async save() {
         await this.store.put(this.s);
@@ -197,7 +197,10 @@ export class AddressCore {
         return "sent";
     }
     // Tells an address about a change of email, and says whether the mail went; asked twice more if it did not.
-    async notifyChange(to, text) {
+    async notifyChange(to, kind, other) {
+        const text = kind === "changing"
+            ? `The email of your ${this.brand} account is being changed to ${other}. If that was not you, change your password now and sign the other sessions out.`
+            : `This address is now the email of your ${this.brand} account, which was ${other}.`;
         for (let attempt = 0; attempt < 3; attempt++) {
             try {
                 await this.deps.mailer().send({ to, subject: `The email of your ${this.brand} account changed`, text });

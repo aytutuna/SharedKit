@@ -1,6 +1,6 @@
 import { equal } from "./password.ts";
 import type { Deps, Store } from "./store.ts";
-import { CallerCounts, DAY, MINUTE, bytes, emptyWindow, hmac, randomDigits, windowAdd, windowFull, windowIdle, type Window } from "./util.ts";
+import { CallerCounts, DAY, MINUTE, bytes, checkBrand, emptyWindow, hmac, randomDigits, windowAdd, windowFull, windowIdle, type Window } from "./util.ts";
 
 const CODE_MS = 10 * MINUTE;
 const SENDS_PER_WINDOW = 3;
@@ -68,7 +68,7 @@ export class AddressCore {
 
   private clock = () => this.deps.now?.() ?? Date.now();
   private get brand() {
-    return this.deps.brand?.() ?? "Lazy";
+    return checkBrand(this.deps.brand?.() ?? "Lazy");
   }
 
   private async save(): Promise<void> {
@@ -225,7 +225,10 @@ export class AddressCore {
   }
 
   // Tells an address about a change of email, and says whether the mail went; asked twice more if it did not.
-  async notifyChange(to: string, text: string): Promise<boolean> {
+  async notifyChange(to: string, kind: "changing" | "changed", other: string): Promise<boolean> {
+    const text = kind === "changing"
+      ? `The email of your ${this.brand} account is being changed to ${other}. If that was not you, change your password now and sign the other sessions out.`
+      : `This address is now the email of your ${this.brand} account, which was ${other}.`;
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
         await this.deps.mailer().send({ to, subject: `The email of your ${this.brand} account changed`, text });

@@ -1,5 +1,6 @@
 export declare const MINUTE = 60000;
 export declare const DAY = 86400000;
+export declare function checkBrand(name: string): string;
 export declare const bytes: (s: string) => Uint8Array<ArrayBuffer>;
 export declare function hmac(key: string, text: string): Promise<string>;
 export declare const randomId: () => string;
