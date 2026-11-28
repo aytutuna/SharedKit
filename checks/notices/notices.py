@@ -9,8 +9,10 @@ Paths are relative to --repo. The options may be repeated.
 Covered: Rust (cargo metadata --all-features, workspace crates left out), npm (package-lock.json, production packages,
 texts from node_modules, so run `npm ci --omit=dev` first), Swift (Package.resolved; texts from .build/checkouts or
 --swift-checkouts), Gradle (gradle.lockfile only, no POM lookup, texts only from fallback folders), downloaded files
-from a pins file. A component with no licence text anywhere is an error: add the files to a fallback folder as
-<name>-<version>/ (scoped npm names use __ for /, Gradle uses group_artifact-version)."""
+from a pins file. An optional npm package for another platform that is not installed is listed without text (a sibling's
+text usually covers it), so the output depends on the platform it was made on. A component with no licence text is an
+error: add the files to a fallback folder as <name>-<version>/ (scoped npm names use __ for /, Gradle uses
+group_artifact-version)."""
 import argparse
 import json
 import re
@@ -85,7 +87,7 @@ def npm(folder, fallbacks):
     lock = json.loads((folder / "package-lock.json").read_text(encoding="utf-8"))
     found = {}
     for path, entry in lock.get("packages", {}).items():
-        if not path or "node_modules/" not in path or entry.get("link") or entry.get("dev"):
+        if not path or "node_modules/" not in path or entry.get("link") or entry.get("dev") or entry.get("devOptional"):
             continue
         name = path.rsplit("node_modules/", 1)[1]
         version = entry.get("version", "")
@@ -98,6 +100,8 @@ def npm(folder, fallbacks):
                 value = json.loads(manifest.read_text(encoding="utf-8")).get("license")
                 licence = value if isinstance(value, str) else (value or {}).get("type")
         files = licence_files(pkg_dir, fallbacks, f"{name.replace('/', '__')}-{version}")
+        if entry.get("optional") and not pkg_dir.is_dir() and not files:
+            files = None  # a platform build npm did not install here
         source = f"https://www.npmjs.com/package/{name}/v/{version}"
         found[(name, version)] = (licence or guess_licence(files), source, files)
     return [(n, v, lic, src, files) for (n, v), (lic, src, files) in found.items()]
@@ -155,7 +159,7 @@ def component_text(name, pins_text):
 def text_sections(components):
     shared = {}
     for name, version, _, _, files in components:
-        for _, text in files:
+        for _, text in files or []:
             body = text.replace("\r\n", "\n").strip("\n")
             if body.strip():
                 shared.setdefault(body, set()).add(f"{name} {version}")
@@ -203,7 +207,7 @@ def collect(args, root):
     checkouts = Path(args.swift_checkouts) if args.swift_checkouts else root / ".build" / "checkouts"
     groups["Swift packages"] = [r for f in args.swift for r in swift(root / f, checkouts, fallbacks)]
     groups["Gradle libraries"] = [r for f in args.gradle for r in gradle(root / f, fallbacks)]
-    missing = sorted(f"{n} {v}" for rows in groups.values() for n, v, _, _, files in rows if not files)
+    missing = sorted(f"{n} {v}" for rows in groups.values() for n, v, _, _, files in rows if files == [])
     if missing:
         raise MissingTexts("no licence text for " + ", ".join(missing) + ": add the files to a fallback folder as <name>-<version>/")
     return groups

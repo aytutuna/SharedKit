@@ -158,5 +158,13 @@ class Others(Scratch):
         self.assertNotIn("UniFFI", notices.render("X", {"Rust crates": [("a", "1", "MIT", "s", [("L", "t")])]}))
 
 
+class Fallbacks(unittest.TestCase):
+    def test_every_shared_fallback_has_a_text_and_a_source_note(self):
+        for folder in (Path(notices.__file__).parent / "licences").iterdir():
+            names = {f.name for f in folder.iterdir()}
+            self.assertIn("SOURCE", names, folder.name)
+            self.assertTrue(any(notices.LICENCE_FILE.match(n) for n in names), folder.name)
+
+
 if __name__ == "__main__":
     unittest.main()
