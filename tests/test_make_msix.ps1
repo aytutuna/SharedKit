@@ -65,4 +65,4 @@ Check 'language folders must match' {
 Check 'exe required' { & $script -Name Other -X64 (Join-Path $tmp 'publish-x64') -Out $out -Root $app -AllowPlaceholders -StageOnly } 'Other.exe is not in'
 
 Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
-if ($fails) { Write-Host "$fails failed"; exit 1 } else { Write-Host 'all passed' }
+if ($fails) { Write-Host "$fails failed"; exit 1 } else { Write-Host 'all passed'; exit 0 }

@@ -19,7 +19,7 @@ line() { grep -n -m1 -- "$1" "$FAKE_LOG" | cut -d: -f1; }
 bash "$script" --app "$app" --name App --version 1.2.3 --out "$tmp/out" --entitlements ent.plist --dmg > "$tmp/stdout" 2>&1
 check exit "$?"
 check files "$([ -f "$tmp/out/App-1.2.3.zip" ] && [ -f "$tmp/out/App-1.2.3.dmg" ] && [ -f "$tmp/out/App-1.2.3.sha256" ]; echo $?)"
-check checksum-lines "$([ "$(wc -l < "$tmp/out/App-1.2.3.sha256")" = 2 ] && grep -q '[ *]App-1.2.3.zip$' "$tmp/out/App-1.2.3.sha256" && grep -q '[ *]App-1.2.3.dmg$' "$tmp/out/App-1.2.3.sha256"; echo $?)"
+check checksum-lines "$([ "$(wc -l < "$tmp/out/App-1.2.3.sha256" | tr -d " ")" = 2 ] && grep -q '[ *]App-1.2.3.zip$' "$tmp/out/App-1.2.3.sha256" && grep -q '[ *]App-1.2.3.dmg$' "$tmp/out/App-1.2.3.sha256"; echo $?)"
 (cd "$tmp/out" && (shasum -a 256 -c App-1.2.3.sha256 || sha256sum -c App-1.2.3.sha256) >/dev/null 2>&1)
 check checksum-verifies "$?"
 check nested-before-app "$([ "$(line "$app/Contents/Frameworks/X.framework\$")" -lt "$(line "--entitlements ent.plist $app\$")" ] && [ "$(line "$app/Contents/PlugIns/E.appex\$")" -lt "$(line "--entitlements ent.plist $app\$")" ]; echo $?)"

@@ -66,4 +66,4 @@ Check 'outside git without sha' { & $guard -Repo o/r -Sha '' ci.yml } 'No commit
 
 Pop-Location
 Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
-if ($fails) { Write-Host "$fails failed"; exit 1 } else { Write-Host 'all passed' }
+if ($fails) { Write-Host "$fails failed"; exit 1 } else { Write-Host 'all passed'; exit 0 }
