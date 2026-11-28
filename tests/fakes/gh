@@ -9,9 +9,9 @@ case "$1 $2" in
     cat "$FAKE_DIR/compare"
     ;;
   "run list")
-    [ "$3" = -R ] && [ "$4" = o/r ] && [ "$5" = --workflow ] && [ "$7" = --commit ] && [ "$9" = --limit ] && [ "${10}" = 1 ] \
-      && [ "${11}" = --json ] && [ "${12}" = status,conclusion ] && [ "$#" = 12 ] || { echo "fake gh: bad run list: $*" >&2; exit 99; }
-    cat "$FAKE_DIR/run-$6" 2>/dev/null || echo '[]'
+    [ "$3" = -R ] && [ "$4" = o/r ] && [ "$5" = --workflow ] && [ "$7" = --commit ] && [ "$9" = --event ]       && [ "${11}" = --limit ] && [ "${12}" = 1 ] && [ "${13}" = --json ] && [ "${14}" = status,conclusion,createdAt ]       && [ "$#" = 14 ] || { echo "fake gh: bad run list: $*" >&2; exit 99; }
+    case "${10}" in push|workflow_dispatch) ;; *) echo "fake gh: bad event: ${10}" >&2; exit 99 ;; esac
+    cat "$FAKE_DIR/run-$6-${10}" 2>/dev/null || echo '[]'
     ;;
   *) echo "fake gh: unexpected: $*" >&2; exit 99 ;;
 esac
