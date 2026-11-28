@@ -28,7 +28,10 @@ import jsliteral
 HERE = Path(__file__).resolve().parent
 PLURALS = {"zero", "one", "two", "few", "many", "other"}
 PLACEHOLDER = re.compile(r"\{[A-Za-z_][\w.]*\}|\{\d+\}|%(?:\d+\$)?[-+0#]*\d*(?:\.\d+)?(?:ll|l|h)?[@dfsuxXcgeEi]")
-DEFAULT_ALIASES = {"no": "nb", "es-ES": "es", "es-MX": "es-419", "fr-FR": "fr", "iw": "he", "in": "id"}
+DEFAULT_ALIASES = {
+    "no": "nb", "es-ES": "es", "es-MX": "es-419", "es-US": "es-419", "fr-FR": "fr", "iw": "he", "in": "id", "pt": "pt-BR",
+    "zh": "zh-Hans", "zh-CN": "zh-Hans", "zh-TW": "zh-Hant", "zh-HK": "zh-Hant",
+}
 
 
 def is_plural(value):
@@ -178,10 +181,27 @@ ADAPTERS = {"json": load_json, "android": load_android, "xcstrings": load_xcstri
 
 # comparison
 
+def tokens(text):
+    """Placeholders of one text; plain printf marks get the position they stand at, so %s %d equals %2$d %1$s only
+    when the types sit at the same positions."""
+    out, position = [], 0
+    for m in PLACEHOLDER.finditer(text):
+        token = m.group(0)
+        if token.startswith("%"):
+            numbered = re.match(r"%(\d+)\$(.*)", token)
+            if numbered:
+                token = f"%{numbered.group(1)}${numbered.group(2)}"
+            else:
+                position += 1
+                token = f"%{position}${token[1:]}"
+        out.append(token)
+    return out
+
+
 def placeholders(value):
-    texts = value.values() if isinstance(value, dict) else [value]
-    found = [PLACEHOLDER.sub(lambda m: re.sub(r"\d+\$", "", m.group(0)), m.group(0)) for t in texts for m in PLACEHOLDER.finditer(t)]
-    return sorted(set(found)) if isinstance(value, dict) else sorted(found)
+    if isinstance(value, dict):
+        return sorted({t for text in value.values() for t in tokens(text)})
+    return sorted(tokens(value))
 
 
 def compare(base, messages):

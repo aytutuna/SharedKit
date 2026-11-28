@@ -67,6 +67,16 @@ class Compare(unittest.TestCase):
     def test_positional_printf_matches_plain(self):
         self.assertEqual(langcheck.compare({"a": "%s of %s"}, {"a": "%2$s von %1$s"})["placeholders"], [])
 
+    def test_positional_types_are_kept(self):
+        self.assertEqual(langcheck.compare({"a": "%s has %d"}, {"a": "%2$d von %1$s"})["placeholders"], [])
+        self.assertTrue(langcheck.compare({"a": "%s has %d"}, {"a": "%2$s von %1$d"})["placeholders"])
+        self.assertTrue(langcheck.compare({"a": "%1$s %2$d"}, {"a": "%1$d %2$s"})["placeholders"])
+
+    def test_default_aliases_for_android_chinese_and_portuguese(self):
+        langs = langcheck.Languages(json.loads((Path(langcheck.__file__).parent / "languages.json").read_text(encoding="utf-8")), {})
+        for code, want in (("zh-CN", "zh-Hans"), ("zh-TW", "zh-Hant"), ("es-US", "es-419"), ("pt", "pt-BR"), ("iw", "he")):
+            self.assertEqual(langs.resolve(code), want, code)
+
     def test_a_percent_sign_in_prose_is_not_a_placeholder(self):
         self.assertEqual(langcheck.placeholders("50% sales and 100% done"), [])
 
