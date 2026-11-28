@@ -1,0 +1,22 @@
+name: CI
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Shell tests
+        run: |
+          set -e
+          for t in tests/test_*.sh; do echo "== $t"; bash "$t"; done
+      - name: PowerShell tests
+        shell: pwsh
+        run: |
+          foreach ($t in Get-ChildItem tests -Filter test_*.ps1) { Write-Host "== $t"; & $t.FullName; if ($LASTEXITCODE) { exit 1 } }
