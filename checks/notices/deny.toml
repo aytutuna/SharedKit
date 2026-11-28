@@ -1,0 +1,41 @@
+# Shared cargo-deny baseline for every app. Version: CARGO_DENY_VERSION in this folder (0.22.1).
+# Run: cargo deny --manifest-path <workspace>/Cargo.toml check licenses bans sources
+[graph]
+all-features = true
+
+[licenses]
+# Only permissive licences: the apps ship these crates in closed, store-distributed builds, so GPL, LGPL and the like stay out.
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+    "Unicode-DFS-2016",
+    "CC0-1.0",
+    # UniFFI (the Swift, Kotlin and C# bindings) is MPL-2.0: file-level, so unmodified use only needs its notice and source
+    # link, which notices.py adds whenever uniffi is in the lock file.
+    "MPL-2.0",
+]
+confidence-threshold = 0.93
+
+# the apps' own crates carry the PolyForm Noncommercial licence file and are never published
+[licenses.private]
+ignore = true
+
+# libFuzzer's own licence; only a fuzz workspace has it
+[[licenses.exceptions]]
+crate = "libfuzzer-sys"
+allow = ["NCSA"]
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
