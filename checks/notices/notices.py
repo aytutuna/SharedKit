@@ -162,7 +162,16 @@ def pin_rows(pins_text):
 def component_text(name, pins_text):
     text = (HERE / "components" / f"{name}.txt").read_text(encoding="utf-8")
     pins = {p["name"]: p for p in tomllib.loads(pins_text).get("pin", [])}
-    return re.sub(r"\{\{pin:([\w.-]+):(\w+)\}\}", lambda m: str(pins[m.group(1)][m.group(2)]), text).rstrip("\n")
+
+    def fill(m):
+        return str(pins[m.group(1)][m.group(2)])
+
+    def attach(m):
+        version = pins[m.group(1)]["version"]
+        return (HERE / "components" / "files" / f"{m.group(2)}-{version}.txt").read_text(encoding="utf-8").strip(chr(10))
+
+    text = re.sub(r"\{\{pin:([\w.-]+):(\w+)\}\}", fill, text)
+    return re.sub(r"\{\{file:([\w.-]+):(\w+)\}\}", attach, text).rstrip(chr(10))
 
 
 def text_sections(components):

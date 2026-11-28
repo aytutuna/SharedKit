@@ -12,7 +12,7 @@ import notices
 MIT = "MIT License\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\n"
 PINS = """[[pin]]
 name = "onnxruntime-nuget"
-version = "1.2"
+version = "1.24.2"
 url = "https://example.org/ort.zip"
 notices = "https://example.org/notices"
 sha256 = "%s"
@@ -186,8 +186,10 @@ class Others(Scratch):
     def test_pins_and_components_fill_in_versions(self):
         text = notices.render("X", {}, pins_text=PINS, components=["onnxruntime"])
         self.assertIn("onnxruntime-nuget 1.2\n  MIT\n  https://example.org/ort.zip", text)
-        self.assertIn("ONNX Runtime 1.2 (MIT)", text)
-        self.assertIn("https://example.org/notices", text)
+        self.assertIn("ONNX Runtime 1.24.2 (MIT)", text)
+        self.assertIn("THIRD PARTY SOFTWARE NOTICES AND INFORMATION", text)
+        self.assertNotIn("github.com/microsoft/onnxruntime", text)
+        self.assertNotIn("{{", text)
 
     def test_equal_texts_are_listed_once(self):
         rows = [("a", "1", "MIT", "s", [("L", MIT)]), ("b", "2", "MIT", "s", [("L", MIT + "\n")])]

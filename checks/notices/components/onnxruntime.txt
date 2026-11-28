@@ -15,7 +15,6 @@ ONNX Runtime {{pin:onnxruntime-nuget:version}} (MIT), the library the scanner lo
   COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
   ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-  ONNX Runtime bundles code of other projects. Their notices are in ThirdPartyNotices.txt, which comes with the NuGet package
-  (the package root) and is at
-  {{pin:onnxruntime-nuget:notices}}
-  It has to be shipped with any build that includes the library.
+  ONNX Runtime bundles code of other projects. Their notices are ThirdPartyNotices.txt from the NuGet package, copied below.
+
+{{file:onnxruntime-nuget:ThirdPartyNotices}}
