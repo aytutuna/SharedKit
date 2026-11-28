@@ -1,5 +1,6 @@
 # Shared cargo-deny baseline for every app. Version: CARGO_DENY_VERSION in this folder (0.22.1).
-# Run: cargo deny --manifest-path <workspace>/Cargo.toml check licenses bans sources
+# Run: cargo deny --locked --manifest-path <workspace>/Cargo.toml --config deny.toml check licenses bans sources
+# (advisories needs the network; run it on a schedule). An app adds git sources with merge_deny.py.
 [graph]
 all-features = true
 
@@ -16,9 +17,6 @@ allow = [
     "Unicode-3.0",
     "Unicode-DFS-2016",
     "CC0-1.0",
-    # UniFFI (the Swift, Kotlin and C# bindings) is MPL-2.0: file-level, so unmodified use only needs its notice and source
-    # link, which notices.py adds whenever uniffi is in the lock file.
-    "MPL-2.0",
 ]
 confidence-threshold = 0.93
 
@@ -26,10 +24,51 @@ confidence-threshold = 0.93
 [licenses.private]
 ignore = true
 
+# UniFFI (the Swift, Kotlin and C# bindings) is MPL-2.0: file-level, so unmodified use only needs its notice and source
+# link, which notices.py adds whenever uniffi is in the lock file. No other crate may bring MPL-2.0.
+[[licenses.exceptions]]
+crate = "uniffi"
+allow = ["MPL-2.0"]
+
+[[licenses.exceptions]]
+crate = "uniffi_bindgen"
+allow = ["MPL-2.0"]
+
+[[licenses.exceptions]]
+crate = "uniffi_core"
+allow = ["MPL-2.0"]
+
+[[licenses.exceptions]]
+crate = "uniffi_internal_macros"
+allow = ["MPL-2.0"]
+
+[[licenses.exceptions]]
+crate = "uniffi_macros"
+allow = ["MPL-2.0"]
+
+[[licenses.exceptions]]
+crate = "uniffi_meta"
+allow = ["MPL-2.0"]
+
+[[licenses.exceptions]]
+crate = "uniffi_pipeline"
+allow = ["MPL-2.0"]
+
+[[licenses.exceptions]]
+crate = "uniffi_udl"
+allow = ["MPL-2.0"]
+
+[[licenses.exceptions]]
+crate = "uniffi-bindgen-cs"
+allow = ["MPL-2.0"]
+
 # libFuzzer's own licence; only a fuzz workspace has it
 [[licenses.exceptions]]
 crate = "libfuzzer-sys"
 allow = ["NCSA"]
+
+[advisories]
+yanked = "deny"
 
 [bans]
 multiple-versions = "warn"
