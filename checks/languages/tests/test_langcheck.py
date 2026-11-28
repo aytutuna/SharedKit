@@ -145,6 +145,23 @@ class Adapters(unittest.TestCase):
         self.assertEqual(self.run_tool(*args)[0], 1)
         self.assertEqual(self.run_tool(*args, "--partial")[0], 0)
 
+    def test_exclude_keeps_a_helper_file_out_of_the_languages(self):
+        write(self.dir / "i18n.js", "const en = { a: 'A' };")
+        write(self.dir / "lang/check.ts", "const x = { z: 'q' };")
+        write(self.dir / "lang/de.js", "LANG['de'] = { a: 'A' };")
+        args = ("--format", "js", "--dir", "lang", "--base-file", "i18n.js", "--base-name", "en", "--wave", "0")
+        self.assertIn("not in the list: check", self.run_tool(*args)[1])
+        self.assertNotIn("not in the list", self.run_tool(*args, "--exclude", "check")[1])
+
+    def test_xcstrings_files_with_the_same_name_do_not_collide(self):
+        def catalog(word):
+            return json.dumps({"sourceLanguage": "en", "strings": {"Hi": {"localizations": {"tr": {"stringUnit": {"value": word}}}}}})
+        write(self.dir / "a/Localizable.xcstrings", catalog("Selam"))
+        write(self.dir / "b/Localizable.xcstrings", catalog(" "))
+        code, report = self.run_tool("--format", "xcstrings", "--file", "a/Localizable.xcstrings", "--file", "b/Localizable.xcstrings", "--wave", "0")
+        self.assertIn("(2 keys)", report)
+        self.assertIn("tr: 1 empty", report)
+
     def test_skip_and_alias(self):
         write(self.dir / "i18n.js", "const en = { a: 'A' };")
         write(self.dir / "lang/pt.js", "LANG['pt'] = { a: 'A' };")

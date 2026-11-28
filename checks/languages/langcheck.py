@@ -2,7 +2,7 @@
 """Checks an app's string files against its base language and the shared language list (languages.json).
 
   langcheck.py --repo APP --format FORMAT --dir DIR [--file F] [--base-file F --base-name NAME [--lang-in-base CODE=NAME]] [--section KEY]
-               [--base-lang en] [--wave 2] [--skip CODES] [--ignore KEY] [--alias CODE=KIT] [--partial] [--report FILE]
+               [--base-lang en] [--wave 2] [--skip CODES] [--ignore KEY] [--exclude STEM] [--alias CODE=KIT] [--partial] [--report FILE]
   langcheck.py --compare-list FILE      how another language list differs from languages.json
 
 Formats (the app's files stay as they are):
@@ -67,7 +67,7 @@ def read_json(path):
 def load_json(repo, args):
     folder = repo / args.dir
     langs = {f.stem: flatten(pick(read_json(f), args.section)) for f in sorted(folder.glob("*.json"))
-             if f.stem != "languages" and f != (repo / args.base_file if args.base_file else None)}
+             if f.stem not in args.exclude and f != (repo / args.base_file if args.base_file else None)}
     if args.base_file:
         base = {k: KeyText(k) for k in read_json(repo / args.base_file)}
     else:
@@ -127,7 +127,7 @@ def load_xcstrings(repo, args):
             if entry.get("shouldTranslate") is False or entry.get("extractionState") == "stale" or not key:
                 continue
             locs = entry.get("localizations", {})
-            tag = f"{Path(name).parent.name}/{Path(name).stem}:{key}"
+            tag = f"{Path(name).as_posix()}:{key}"
             base[tag] = xc_value(locs[source]) if source in locs else key
             for code, loc in locs.items():
                 if code != source:
@@ -159,7 +159,7 @@ def read_js(path, patterns, section):
 
 def load_js(repo, args):
     folder = repo / args.dir
-    files = sorted(f for f in folder.iterdir() if f.suffix in (".js", ".ts") and f.stem != "check")
+    files = sorted(f for f in folder.iterdir() if f.suffix in (".js", ".ts") and f.stem not in args.exclude)
     if args.base_file:
         base = read_js(repo / args.base_file, [const_pattern(args.base_name)], "")
         files = [f for f in files if f != repo / args.base_file]
@@ -299,6 +299,7 @@ def main(argv=None):
     ap.add_argument("--section", default="")
     ap.add_argument("--wave", type=int, default=2)
     ap.add_argument("--skip", default="")
+    ap.add_argument("--exclude", action="append", default=[], metavar="STEM", help="a file in --dir that is not a language")
     ap.add_argument("--ignore", action="append", default=[], metavar="KEY", help="a base key that is not a text")
     ap.add_argument("--alias", action="append", default=[])
     ap.add_argument("--languages", default=str(HERE / "languages.json"))
