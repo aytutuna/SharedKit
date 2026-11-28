@@ -114,28 +114,6 @@ test("429 and 5xx retry with the same key, then succeed", async () => {
   for (const c of f.calls) assert.equal((c.init.headers as Record<string, string>)["idempotency-key"], "k");
 });
 
-test("retries stop at the cap and report unavailable", async () => {
-  const f = fake(json(500, {}));
-  assert.deepEqual(await send(msg, f.opts), { status: "unavailable", reason: "busy", httpStatus: 500 });
-  assert.equal(f.calls.length, 3);
-  const g = fake(json(429, {}));
-  await send(msg, { ...g.opts, maxAttempts: 5 });
-  assert.equal(g.calls.length, 5);
-  const h = fake(json(429, {}));
-  await send(msg, { ...h.opts, maxAttempts: 0 });
-  assert.equal(h.calls.length, 1);
-  assert.equal(h.delays.length, 0);
-});
-
-test("backoff never passes the cap, and Retry-After is honoured up to it", async () => {
-  const f = fake(json(429, {}, { "retry-after": "2" }), json(429, {}, { "retry-after": "86400" }), json(500, {}), json(500, {}), json(200, { id: "z" }));
-  await send(msg, { ...f.opts, maxAttempts: 5 });
-  assert.equal(f.delays.length, 4);
-  assert.ok(f.delays[0]! >= 2000 && f.delays[0]! <= 5000);
-  assert.equal(f.delays[1], 5000);
-  for (const d of f.delays) assert.ok(d >= 0 && d <= 5000);
-});
-
 test("other client errors and redirects are not retried", async () => {
   for (const status of [400, 401, 403, 404, 422]) {
     const f = fake(json(status, { message: "no" }));
@@ -143,23 +121,6 @@ test("other client errors and redirects are not retried", async () => {
     assert.equal(r.status, "rejected");
     assert.equal(f.calls.length, 1);
   }
-});
-
-test("a dropped connection or timeout is unavailable and not repeated", async () => {
-  const f = fake(new TypeError("fetch failed"));
-  assert.deepEqual(await send(msg, f.opts), { status: "unavailable", reason: "network" });
-  assert.equal(f.calls.length, 1);
-  const t = fake(new DOMException("slow", "TimeoutError"));
-  assert.deepEqual(await send(msg, t.opts), { status: "unavailable", reason: "timeout" });
-});
-
-test("idempotency conflicts: in flight is unavailable, a changed payload is rejected", async () => {
-  const f = fake(json(409, { name: "concurrent_idempotent_requests", message: "in progress" }));
-  assert.deepEqual(await send({ ...msg, idempotencyKey: "k" }, f.opts), { status: "unavailable", reason: "busy", httpStatus: 409 });
-  assert.equal(f.calls.length, 1);
-  const g = fake(json(409, { name: "invalid_idempotent_request", message: "different payload" }));
-  const r = await send({ ...msg, idempotencyKey: "k" }, g.opts);
-  assert.equal(r.status, "rejected");
 });
 
 test("the key is not leaked in results", async () => {
@@ -172,4 +133,78 @@ test("a custom base url is used", async () => {
   const f = fake(json(200, { id: "1" }));
   await send(msg, { ...f.opts, baseUrl: "http://127.0.0.1:9999" });
   assert.equal(f.calls[0]!.url, "http://127.0.0.1:9999/emails");
+});
+
+test("retries stop at the cap and report unavailable", async () => {
+  const f = fake(json(429, {}));
+  assert.deepEqual(await send(msg, f.opts), { status: "unavailable", reason: "rate_limited", httpStatus: 429 });
+  assert.equal(f.calls.length, 3);
+  const g = fake(json(500, {}));
+  assert.deepEqual(await send({ ...msg, idempotencyKey: "k" }, { ...g.opts, maxAttempts: 5 }), { status: "unavailable", reason: "busy", httpStatus: 500 });
+  assert.equal(g.calls.length, 5);
+  const h = fake(json(429, {}));
+  await send(msg, { ...h.opts, maxAttempts: 0 });
+  assert.equal(h.calls.length, 1);
+  assert.equal(h.delays.length, 0);
+});
+
+test("odd option values cannot make it loop or hang", async () => {
+  for (const maxAttempts of [Number.NaN, Infinity, -4, 1e9]) {
+    const f = fake(json(429, {}));
+    await send(msg, { ...f.opts, maxAttempts, timeoutMs: Number.NaN });
+    assert.ok(f.calls.length >= 1 && f.calls.length <= 10, String(maxAttempts));
+  }
+});
+
+test("without a key a 5xx, a timeout or a dropped connection is not repeated", async () => {
+  const a = fake(json(503, {}));
+  assert.deepEqual(await send(msg, a.opts), { status: "unavailable", reason: "busy", httpStatus: 503 });
+  assert.equal(a.calls.length, 1);
+  const b = fake(new TypeError("fetch failed"));
+  assert.deepEqual(await send(msg, b.opts), { status: "unavailable", reason: "network" });
+  assert.equal(b.calls.length, 1);
+  const c = fake(new DOMException("slow", "TimeoutError"));
+  assert.deepEqual(await send(msg, c.opts), { status: "unavailable", reason: "timeout" });
+  assert.equal(c.calls.length, 1);
+});
+
+test("with a key a dropped connection, a timeout and a 5xx are repeated", async () => {
+  const f = fake(new TypeError("fetch failed"), new DOMException("slow", "TimeoutError"), json(200, { id: "late" }));
+  assert.deepEqual(await send({ ...msg, idempotencyKey: "k" }, f.opts), { status: "sent", id: "late" });
+  assert.equal(f.calls.length, 3);
+  const g = fake(new TypeError("fetch failed"));
+  assert.deepEqual(await send({ ...msg, idempotencyKey: "k" }, g.opts), { status: "unavailable", reason: "network" });
+  assert.equal(g.calls.length, 3);
+});
+
+test("429 is repeated without a key, within the cap", async () => {
+  const f = fake(json(429, {}), json(200, { id: "ok" }));
+  assert.deepEqual(await send(msg, f.opts), { status: "sent", id: "ok" });
+  assert.equal(f.calls.length, 2);
+});
+
+test("backoff stays under the cap and a short Retry-After is honoured", async () => {
+  const f = fake(json(429, {}, { "retry-after": "2" }), json(500, {}), json(500, {}), json(500, {}), json(200, { id: "z" }));
+  await send({ ...msg, idempotencyKey: "k" }, { ...f.opts, maxAttempts: 5 });
+  assert.equal(f.delays.length, 4);
+  assert.ok(f.delays[0]! >= 2000 && f.delays[0]! <= 5000);
+  for (const d of f.delays) assert.ok(d >= 0 && d <= 5000);
+});
+
+test("a Retry-After above the cap returns at once with the wait", async () => {
+  const f = fake(json(429, {}, { "retry-after": "60" }));
+  assert.deepEqual(await send(msg, f.opts), { status: "unavailable", reason: "rate_limited", httpStatus: 429, retryAfter: 60 });
+  assert.equal(f.calls.length, 1);
+  assert.equal(f.delays.length, 0);
+});
+
+test("idempotency conflicts: in flight is unavailable, a reused key counts as already sent", async () => {
+  const f = fake(json(409, { name: "concurrent_idempotent_requests", message: "in progress" }));
+  assert.deepEqual(await send({ ...msg, idempotencyKey: "k" }, f.opts), { status: "unavailable", reason: "busy", httpStatus: 409 });
+  assert.equal(f.calls.length, 1);
+  const g = fake(json(409, { name: "invalid_idempotent_request", message: "used" }));
+  assert.deepEqual(await send({ ...msg, idempotencyKey: "k" }, g.opts), { status: "sent", id: null, duplicate: true });
+  assert.equal(g.calls.length, 1);
+  const h = fake(json(409, { name: "something_else", message: "no" }));
+  assert.equal((await send(msg, h.opts)).status, "rejected");
 });

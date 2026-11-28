@@ -21,13 +21,15 @@ export type Options = {
   sleep?: (ms: number) => Promise<void>;
 };
 
-// sent: Resend took the message; id is null if its answer had none.
+// sent: Resend took the message; id is null if its answer had none. duplicate means Resend refused the idempotency
+//   key as already used, so an earlier try of this message was accepted (its id is not known).
 // rejected: it will never go as written, so trying again changes nothing; reason is Resend's message, or ours for a bad message.
 // unavailable: not sent and worth trying again later (no key, no connection, 429 or 5xx after the retries).
+//   retryAfter, in seconds, is set when Resend asked for a longer wait than the retries will do.
 export type SendResult =
-  | { status: "sent"; id: string | null }
+  | { status: "sent"; id: string | null; duplicate?: true }
   | { status: "rejected"; reason: string; httpStatus?: number; code?: string }
-  | { status: "unavailable"; reason: string; httpStatus?: number };
+  | { status: "unavailable"; reason: string; httpStatus?: number; retryAfter?: number };
 
 const BASE_DELAY_MS = 400;
 const MAX_DELAY_MS = 5000;
@@ -64,10 +66,12 @@ function reasonOf(body: unknown, status: number): { reason: string; code?: strin
   return typeof b.name === "string" ? { reason, code: b.name } : { reason };
 }
 
-function retryDelay(attempt: number, retryAfter: string | null): number {
-  const secs = retryAfter && /^\d{1,9}$/.test(retryAfter) ? Number(retryAfter) * 1000 : 0;
-  const backoff = Math.min(MAX_DELAY_MS, BASE_DELAY_MS * 2 ** (attempt - 1));
-  return Math.min(MAX_DELAY_MS, Math.max(secs, Math.random() * backoff));
+function backoff(attempt: number): number {
+  return Math.random() * Math.min(MAX_DELAY_MS, BASE_DELAY_MS * 2 ** (attempt - 1));
+}
+
+function clamp(n: number | undefined, fallback: number, min: number, max: number): number {
+  return typeof n === "number" && Number.isFinite(n) ? Math.min(max, Math.max(min, Math.floor(n))) : fallback;
 }
 
 export async function send(m: Message, o: Options): Promise<SendResult> {
@@ -83,33 +87,47 @@ export async function send(m: Message, o: Options): Promise<SendResult> {
   }
   const doFetch = o.fetch ?? fetch;
   const sleep = o.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
-  const maxAttempts = Math.max(1, Math.floor(o.maxAttempts ?? 3));
+  const maxAttempts = clamp(o.maxAttempts, 3, 1, 10);
+  const timeoutMs = clamp(o.timeoutMs, 10_000, 100, 120_000);
+  const keyed = m.idempotencyKey !== undefined;
   const headers: Record<string, string> = { authorization: `Bearer ${o.apiKey.trim()}`, "content-type": "application/json" };
-  if (m.idempotencyKey !== undefined) headers["idempotency-key"] = m.idempotencyKey;
+  if (keyed) headers["idempotency-key"] = m.idempotencyKey!;
 
   for (let attempt = 1; ; attempt++) {
-    let res: Response;
+    // 429 is always safe to repeat; after a 5xx, a timeout or a dropped connection the first try may have gone through,
+    // so those are repeated only when the key lets Resend drop a duplicate
+    let retry: SendResult;
+    let wait = 0;
     try {
-      res = await doFetch(`${o.baseUrl ?? "https://api.resend.com"}/emails`, {
+      const res = await doFetch(`${o.baseUrl ?? "https://api.resend.com"}/emails`, {
         method: "POST",
         headers,
         body: payload,
-        signal: AbortSignal.timeout(o.timeoutMs ?? 10_000),
+        signal: AbortSignal.timeout(timeoutMs),
       });
+      const body: unknown = await res.json().catch(() => null);
+      if (res.ok) {
+        const id = (body as { id?: unknown } | null)?.id;
+        return { status: "sent", id: typeof id === "string" ? id : null };
+      }
+      const code = (body as { name?: unknown } | null)?.name;
+      if (res.status === 409 && keyed && code === "invalid_idempotent_request") return { status: "sent", id: null, duplicate: true };
+      if (res.status === 409 && code === "concurrent_idempotent_requests") return { status: "unavailable", reason: "busy", httpStatus: 409 };
+      const limited = res.status === 429;
+      if (!limited && res.status < 500) return { status: "rejected", httpStatus: res.status, ...reasonOf(body, res.status) };
+      retry = { status: "unavailable", reason: limited ? "rate_limited" : "busy", httpStatus: res.status };
+      if (!limited && !keyed) return retry;
+      const header = res.headers.get("retry-after");
+      if (header && /^\d{1,9}$/.test(header)) {
+        const secs = Number(header);
+        if (secs * 1000 > MAX_DELAY_MS) return { ...retry, retryAfter: secs };
+        wait = secs * 1000;
+      }
     } catch (e) {
-      // the request may have reached Resend, so it is not repeated
-      return { status: "unavailable", reason: e instanceof Error && e.name === "TimeoutError" ? "timeout" : "network" };
+      retry = { status: "unavailable", reason: e instanceof Error && e.name === "TimeoutError" ? "timeout" : "network" };
+      if (!keyed) return retry;
     }
-    const body: unknown = await res.json().catch(() => null);
-    if (res.ok) {
-      const id = (body as { id?: unknown } | null)?.id;
-      return { status: "sent", id: typeof id === "string" ? id : null };
-    }
-    const code = (body as { name?: unknown } | null)?.name;
-    const busy = res.status === 429 || res.status >= 500 || (res.status === 409 && code === "concurrent_idempotent_requests");
-    if (!busy) return { status: "rejected", httpStatus: res.status, ...reasonOf(body, res.status) };
-    // a 409 means another try with this key is still running; the caller decides when to come back
-    if (res.status === 409 || attempt >= maxAttempts) return { status: "unavailable", reason: "busy", httpStatus: res.status };
-    await sleep(retryDelay(attempt, res.headers.get("retry-after")));
+    if (attempt >= maxAttempts) return retry;
+    await sleep(Math.max(wait, backoff(attempt)));
   }
 }
