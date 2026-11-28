@@ -34,8 +34,8 @@ if ($state -ne 'identical' -and $state -ne 'behind') { throw "Refusing: $short i
 
 foreach ($name in $Workflow) {
     $latest = $null
-    foreach ($event in 'push', 'workflow_dispatch') {
-        $runs = @((gh run list -R $Repo --workflow $name --commit $Sha --event $event --limit 1 --json 'status,conclusion,createdAt' | Out-String) | ConvertFrom-Json)
+    foreach ($kind in 'push', 'workflow_dispatch') {
+        $runs = @((gh run list -R $Repo --workflow $name --commit $Sha --event $kind --limit 1 --json 'status,conclusion,createdAt' | Out-String) | ConvertFrom-Json)
         if ($runs -and (-not $latest -or [datetime]$runs[0].createdAt -gt [datetime]$latest.createdAt)) { $latest = $runs[0] }
     }
     if (-not $latest) { throw "Refusing: $name has not run for $short." }
