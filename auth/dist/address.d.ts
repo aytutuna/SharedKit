@@ -30,13 +30,13 @@ export declare class AddressCore {
     private store;
     private deps;
     private s;
+    private brand;
     private codeCallers;
     private passwordCallers;
     private tried;
     constructor(store: Store<AddressState>, deps: Deps);
     load(): Promise<void>;
     private clock;
-    private get brand();
     private save;
     account(): string | undefined;
     private repair;

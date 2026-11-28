@@ -52,6 +52,7 @@ const fresh = (): AddressState => ({ sends: [], codes: {}, password: emptyWindow
 // account can change its email without changing who it is.
 export class AddressCore {
   private s: AddressState = fresh();
+  private brand: string;
   private codeCallers = new CallerCounts(DAY);
   private passwordCallers = new CallerCounts(PASSWORD_WINDOW_MS);
   // Tries per caller on the code now waiting, by code hash.
@@ -60,16 +61,16 @@ export class AddressCore {
   constructor(
     private store: Store<AddressState>,
     private deps: Deps,
-  ) {}
+  ) {
+    // Checked once, so a bad name stops the object before it sends, charges or saves anything.
+    this.brand = checkBrand(deps.brand?.() ?? "Lazy");
+  }
 
   async load(): Promise<void> {
     this.s = (await this.store.get()) ?? fresh();
   }
 
   private clock = () => this.deps.now?.() ?? Date.now();
-  private get brand() {
-    return checkBrand(this.deps.brand?.() ?? "Lazy");
-  }
 
   private async save(): Promise<void> {
     await this.store.put(this.s);

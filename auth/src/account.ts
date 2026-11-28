@@ -62,20 +62,21 @@ export type Reauth = "ok" | "bad" | "locked" | "need-fresh";
 // session (changing the password, deleting the account).
 export class AccountCore {
   private s?: AccountState;
+  private brand: string;
 
   constructor(
     private store: Store<AccountState>,
     private deps: Deps,
-  ) {}
+  ) {
+    // Checked once, so a bad name stops the object before it sends, charges or saves anything.
+    this.brand = checkBrand(deps.brand?.() ?? "Lazy");
+  }
 
   async load(): Promise<void> {
     this.s = await this.store.get();
   }
 
   private clock = () => this.deps.now?.() ?? Date.now();
-  private get brand() {
-    return checkBrand(this.deps.brand?.() ?? "Lazy");
-  }
 
   private async save(): Promise<void> {
     await this.store.put(this.s!);

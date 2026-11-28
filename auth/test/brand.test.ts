@@ -87,8 +87,34 @@ describe("brand in every mail", () => {
     for (const brand of ["", "  ", "x".repeat(41), "Ju\ndge", "Ju\u0000dge"]) {
       const rig = memoryService({ brand });
       await expect(rig.service.signup("ada@example.com"), JSON.stringify(brand)).rejects.toThrow(/brand/);
+      expect(rig.budget.calls, "no mail was charged").toBe(0);
+      expect(rig.mail).toHaveLength(0);
     }
     const ok = memoryService({ brand: "x".repeat(40) });
     expect(await ok.service.signup("ada@example.com")).toBe("sent");
+  });
+});
+
+describe("delete order", () => {
+  it("leaves an Apple-only account reachable when an app cannot erase, so a second delete works", async () => {
+    let failing = true;
+    const rig = memoryService({ data: { alazy: { erase: async () => { if (failing) throw new Error("down"); return { gone: true }; }, export: async () => ({}) } } });
+    const now = Math.floor(rig.clock.now / 1000);
+    const apple = async () => {
+      const raw = (await rig.service.nonce())!;
+      const idToken = await kit.sign({ iss: "https://appleid.apple.com", aud: "com.lazyscan.lazyscan", sub: "apple-only", email: "ada@example.com", email_verified: "true", nonce: await sha(raw), iat: now, exp: now + 600 });
+      return rig.service.social("apple", idToken, raw, LOGIN);
+    };
+    const first = await apple();
+    if (!first.ok) throw new Error("apple");
+    const s = (await rig.service.session(`Bearer ${first.token}`))!;
+    await expect(rig.service.delete(s)).rejects.toThrow("down");
+    const again = await apple();
+    if (!again.ok) throw new Error("sign-in after the failure");
+    failing = false;
+    expect((await rig.service.session(`Bearer ${again.token}`))!.account).toBe(s.account);
+    const s2 = (await rig.service.session(`Bearer ${again.token}`))!;
+    expect(await rig.service.delete(s2)).toMatchObject({ ok: true, deleted: { apps: { alazy: { gone: true } } } });
+    expect(await rig.service.session(`Bearer ${again.token}`)).toBeUndefined();
   });
 });

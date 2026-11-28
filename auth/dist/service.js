@@ -333,7 +333,12 @@ export class AccountService {
         const ok = await acct.authorizeDelete(s.fresh, typeof password === "string" ? password : undefined);
         if (ok !== "ok")
             return { ok: false, why: ok };
-        // The address goes first: a stop half way leaves an account nobody can reach by email, which a
+        // Apps go first: one that cannot finish leaves the account as it was, still reachable by every
+        // sign-in method, so the person can sign in and delete again.
+        const apps = {};
+        for (const [k, d] of Object.entries(this.data))
+            apps[k] = await d.erase(s.account);
+        // The address next: a stop half way leaves an account nobody can reach by email, which a
         // second delete finishes, never an address bound to an account that is gone.
         const email = await acct.mailAddress();
         const a = email ? await this.address(email) : undefined;
@@ -341,9 +346,6 @@ export class AccountService {
             await a.port.unbind(s.account);
         for (const id of await acct.identityIds())
             await this.dir.identity(id).erase();
-        const apps = {};
-        for (const [k, d] of Object.entries(this.data))
-            apps[k] = await d.erase(s.account);
         const own = await acct.erase();
         return { ok: true, deleted: { account: true, ...own, apps } };
     }

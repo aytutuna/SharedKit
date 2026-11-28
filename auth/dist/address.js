@@ -23,6 +23,7 @@ export class AddressCore {
     store;
     deps;
     s = fresh();
+    brand;
     codeCallers = new CallerCounts(DAY);
     passwordCallers = new CallerCounts(PASSWORD_WINDOW_MS);
     // Tries per caller on the code now waiting, by code hash.
@@ -30,14 +31,13 @@ export class AddressCore {
     constructor(store, deps) {
         this.store = store;
         this.deps = deps;
+        // Checked once, so a bad name stops the object before it sends, charges or saves anything.
+        this.brand = checkBrand(deps.brand?.() ?? "Lazy");
     }
     async load() {
         this.s = (await this.store.get()) ?? fresh();
     }
     clock = () => this.deps.now?.() ?? Date.now();
-    get brand() {
-        return checkBrand(this.deps.brand?.() ?? "Lazy");
-    }
     async save() {
         await this.store.put(this.s);
         const next = this.nextWake();

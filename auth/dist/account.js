@@ -18,17 +18,17 @@ export class AccountCore {
     store;
     deps;
     s;
+    brand;
     constructor(store, deps) {
         this.store = store;
         this.deps = deps;
+        // Checked once, so a bad name stops the object before it sends, charges or saves anything.
+        this.brand = checkBrand(deps.brand?.() ?? "Lazy");
     }
     async load() {
         this.s = await this.store.get();
     }
     clock = () => this.deps.now?.() ?? Date.now();
-    get brand() {
-        return checkBrand(this.deps.brand?.() ?? "Lazy");
-    }
     async save() {
         await this.store.put(this.s);
         const next = this.nextWake();
