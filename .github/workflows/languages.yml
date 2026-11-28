@@ -1,0 +1,27 @@
+# Called from an app: uses: aytutuna/SharedKit/.github/workflows/languages.yml@<sha>, with kit-ref set to the same sha.
+name: languages
+on:
+  workflow_call:
+    inputs:
+      kit-ref:
+        description: commit of SharedKit whose tools to run
+        required: true
+        type: string
+      langcheck-args:
+        description: arguments for checks/languages/langcheck.py after --repo, for example '--format android --dir android/app/src/main/res'
+        required: true
+        type: string
+
+jobs:
+  languages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: app
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: aytutuna/SharedKit
+          ref: ${{ inputs.kit-ref }}
+          path: kit
+      - run: python3 kit/checks/languages/langcheck.py --repo app ${{ inputs.langcheck-args }}
