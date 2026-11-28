@@ -71,7 +71,14 @@ class Cargo(Scratch):
     def test_real_cargo_on_a_crate_with_a_path_dependency(self):
         if not shutil.which("cargo"):
             self.skipTest("no cargo")
-        write(self.dir / "Cargo.toml", '[package]\nname = "own"\nversion = "0.1.0"\nedition = "2021"\n[dependencies]\ndep = { path = "dep" }\n')
+        manifest = '[package]\nname = "own"\nversion = "0.1.0"\nedition = "2021"\n[dependencies]\ndep = { path = "dep" }\n'
+        manifest += '[dev-dependencies]\ndevonly = { path = "devonly" }\n[build-dependencies]\nbuildonly = { path = "buildonly" }\n'
+        write(self.dir / "Cargo.toml", manifest)
+        write(self.dir / "build.rs", "fn main() {}")
+        for name in ("devonly", "buildonly"):
+            write(self.dir / name / "Cargo.toml", f'[package]\nname = "{name}"\nversion = "1.0.0"\nedition = "2021"\nlicense = "MIT"\n')
+            write(self.dir / name / "src" / "lib.rs", "")
+            write(self.dir / name / "LICENSE", MIT)
         write(self.dir / "src" / "lib.rs", "")
         write(self.dir / "dep" / "Cargo.toml", '[package]\nname = "dep"\nversion = "2.0.0"\nedition = "2021"\nlicense = "MIT"\n')
         write(self.dir / "dep" / "src" / "lib.rs", "")
@@ -83,6 +90,8 @@ class Cargo(Scratch):
         text = out.read_text(encoding="utf-8")
         self.assertIn("dep 2.0.0\n  MIT", text)
         self.assertNotIn("own 0.1.0", text)
+        self.assertNotIn("devonly", text)
+        self.assertNotIn("buildonly", text)
         self.assertEqual(notices.main(args + ["--check"]), 0)
 
 

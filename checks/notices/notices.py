@@ -6,7 +6,7 @@
              [--header FILE] [--extra FILE] [--fallback DIR] [--out FILE] [--check]
 
 Paths are relative to --repo. The options may be repeated.
-Covered: Rust (cargo metadata --all-features, workspace crates left out), npm (package-lock.json, production packages,
+Covered: Rust (all features, normal dependencies on every target; dev and build dependencies and workspace crates left out), npm (package-lock.json, production packages,
 texts from node_modules, so run `npm ci --omit=dev` first), Swift (Package.resolved; texts from .build/checkouts or
 --swift-checkouts), Gradle (gradle.lockfile, release runtime classpaths only, no POM lookup, texts only from fallback folders), downloaded files
 from a pins file. An npm platform build (a package with os or cpu in the lock file) is listed without text unless a
@@ -67,18 +67,21 @@ def guess_licence(files):
 
 
 def cargo(manifest, fallbacks):
-    out = subprocess.run(
-        ["cargo", "metadata", "--format-version", "1", "--locked", "--all-features", "--manifest-path", str(manifest)],
-        check=True, capture_output=True, text=True,
-    ).stdout
-    return cargo_from_metadata(json.loads(out), fallbacks)
+    def run(*args):
+        return subprocess.run(["cargo", *args, "--locked", "--all-features", "--manifest-path", str(manifest)],
+                              check=True, capture_output=True, text=True).stdout
+    metadata = json.loads(run("metadata", "--format-version", "1"))
+    # normal dependency edges on every target: dev and build dependencies do not ship
+    tree = run("tree", "--workspace", "-e", "normal", "--target", "all", "--prefix", "none", "--format", "{p}")
+    shipped = {m.groups() for m in re.finditer(r"^(\S+) v(\S+)", tree, re.M)}
+    return cargo_from_metadata(metadata, fallbacks, shipped)
 
 
-def cargo_from_metadata(metadata, fallbacks):
+def cargo_from_metadata(metadata, fallbacks, shipped=None):
     members = set(metadata["workspace_members"])
     found = {}
     for p in metadata["packages"]:
-        if p["id"] in members:
+        if p["id"] in members or (shipped is not None and (p["name"], p["version"]) not in shipped):
             continue
         files = licence_files(Path(p["manifest_path"]).parent, fallbacks, f"{p['name']}-{p['version']}")
         found[(p["name"], p["version"])] = (
