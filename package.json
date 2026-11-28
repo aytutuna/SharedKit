@@ -1,0 +1,14 @@
+{
+  "name": "@sharedkit/kit",
+  "version": "0.1.0",
+  "private": true,
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "type": "module",
+  "exports": {
+    "./mail": {
+      "types": "./mail/src/index.ts",
+      "default": "./mail/src/index.ts"
+    }
+  },
+  "files": ["mail/src"]
+}
