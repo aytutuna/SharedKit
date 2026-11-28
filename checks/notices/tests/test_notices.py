@@ -55,6 +55,13 @@ class Cargo(Scratch):
         rows = notices.cargo_from_metadata(self.metadata([("a", "1.0.0", {})]), [fb])
         self.assertEqual([f for f, _ in rows[0][4]], ["LICENSE"])
 
+    def test_a_composed_fallback_is_marked_in_the_text(self):
+        fb = self.dir / "fb"
+        write(fb / "a-1.0.0" / "LICENSE", MIT)
+        write(fb / "a-1.0.0" / "SOURCE", "no licence file published; text built from the package's SPDX id and author")
+        rows = notices.cargo_from_metadata(self.metadata([("a", "1.0.0", {})]), [fb])
+        self.assertTrue(rows[0][4][0][1].startswith("[no licence file published; text built from"))
+
     def test_a_fallback_for_another_version_does_not_count(self):
         fb = self.dir / "fb"
         write(fb / "a-0.9.0" / "LICENSE", MIT)

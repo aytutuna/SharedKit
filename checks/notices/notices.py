@@ -23,6 +23,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 LICENCE_FILE = re.compile(r"(LICEN[CS]E|COPYING|NOTICE|UNLICENSE)", re.I)
+COMPOSED = "no licence file published"
 UNIFFI_NOTE = "UniFFI (MPL-2.0) is used unmodified; its source is at https://github.com/mozilla/uniffi-rs."
 
 
@@ -44,6 +45,10 @@ def licence_files(folder, fallbacks, key):
         extra = fb / key
         if not files and extra.is_dir():
             files = read_files(extra, lambda n: n != "SOURCE")
+            note = extra / "SOURCE"
+            if note.is_file() and note.read_text(encoding="utf-8").startswith(COMPOSED):
+                mark = f"[{COMPOSED}; text built from the package's SPDX id and author]"
+                files = [(n, mark + "\n\n" + t) for n, t in files]
     return files
 
 
