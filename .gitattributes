@@ -1,3 +1,2 @@
 *.sh text eol=lf
 tests/fakes/* text eol=lf
-*.ps1 text eol=crlf

@@ -1,0 +1,2 @@
+#!/usr/bin/env bash
+{ printf '%s' codesign; printf ' %s' "$@"; echo; } >> "$FAKE_LOG"
