@@ -26,7 +26,7 @@ check() { if [ "$2" = 0 ]; then echo "ok   $1"; else echo "FAIL $1"; fails=$((fa
 bash "$script" --project "$proj" --name App --version 1.0 --out "$tmp/out" > "$tmp/stdout" 2>&1
 check both "$([ $? = 0 ] && [ -f "$tmp/out/App-1.0.apk" ] && [ -f "$tmp/out/App-1.0.aab" ] && [ "$(wc -l < "$tmp/out/App-1.0.sha256" | tr -d " ")" = 2 ]; echo $?)"
 check gradle-args "$(grep -qx "gradlew -p $proj --no-daemon :app:assembleRelease :app:bundleRelease" "$FAKE_LOG"; echo $?)"
-check verified "$(grep -q '^apksigner verify .*app-release.apk' "$FAKE_LOG" && grep -q '^jarsigner -verify' "$FAKE_LOG"; echo $?)"
+check verified "$(grep -q '^apksigner verify .*app-release.apk' "$FAKE_LOG" && grep -q '^jarsigner -J-Duser.language=en -verify' "$FAKE_LOG"; echo $?)"
 
 rm -rf "$proj/app" "$tmp/out"; : > "$FAKE_LOG"
 bash "$script" --project "$proj" --name App --version 1.0 --out "$tmp/out" --apk --module app > /dev/null 2>&1
