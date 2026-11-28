@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+{ printf '%s' ditto; printf ' %s' "$@"; echo; } >> "$FAKE_LOG"
+eval "last=\${$#}"
+echo zip > "$last"
