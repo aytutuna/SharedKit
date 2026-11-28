@@ -1,6 +1,7 @@
 # Builds a fake app's staged package layout with make_msix.ps1 -StageOnly and checks the manifest.
 #   powershell tests/test_make_msix.ps1
 $ErrorActionPreference = 'Stop'
+$env:GITHUB_ACTIONS = $null
 $script = Join-Path (Split-Path $PSScriptRoot) 'release/make_msix.ps1'
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('msix-' + [guid]::NewGuid().ToString('N'))
 $app = Join-Path $tmp 'app'
