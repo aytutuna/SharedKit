@@ -8,9 +8,14 @@
     "./mail": {
       "types": "./mail/dist/index.d.ts",
       "default": "./mail/dist/index.js"
+    },
+    "./auth": {
+      "types": "./auth/dist/index.d.ts",
+      "default": "./auth/dist/index.js"
     }
   },
   "files": [
-    "mail/dist"
+    "mail/dist",
+    "auth/dist"
   ]
 }
