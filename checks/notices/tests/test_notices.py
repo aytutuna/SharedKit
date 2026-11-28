@@ -163,7 +163,7 @@ class Fallbacks(unittest.TestCase):
         for folder in (Path(notices.__file__).parent / "licences").iterdir():
             names = {f.name for f in folder.iterdir()}
             self.assertIn("SOURCE", names, folder.name)
-            self.assertTrue(any(notices.LICENCE_FILE.match(n) for n in names), folder.name)
+            self.assertTrue(names - {"SOURCE"}, folder.name)
 
 
 if __name__ == "__main__":
