@@ -108,6 +108,32 @@ class Npm(Scratch):
         self.assertEqual(sorted((r[0], r[2]) for r in rows), [("@s/b", "ISC"), ("a", "MIT"), ("c", "MIT")])
         self.assertTrue(all(r[4] for r in rows))
 
+    def test_dev_optional_packages_are_kept(self):
+        self.lock({"node_modules/a": {"version": "1.0.0", "license": "MIT", "devOptional": True},
+                   "node_modules/b": {"version": "1.0.0", "license": "MIT", "dev": True}})
+        write(self.dir / "node_modules/a/LICENSE", MIT)
+        self.assertEqual([r[0] for r in notices.npm(self.dir, [])], ["a"])
+
+    def test_platform_builds_never_read_node_modules_so_every_platform_agrees(self):
+        base = {"version": "1.0.0", "license": "MIT", "optional": True, "cpu": ["x64"]}
+        self.lock({
+            "node_modules/@x/lib-win32-x64": {**base, "os": ["win32"]},
+            "node_modules/@x/lib-linux-x64": {**base, "os": ["linux"]},
+            "node_modules/a": {"version": "1.0.0", "license": "MIT"},
+        })
+        write(self.dir / "node_modules/a/LICENSE", MIT)
+        args = ["--repo", str(self.dir), "--name", "X", "--npm", "."]
+        outputs = []
+        for installed in ("win32", "linux"):
+            shutil.rmtree(self.dir / "node_modules/@x", ignore_errors=True)
+            write(self.dir / f"node_modules/@x/lib-{installed}-x64/LICENSE", "text of " + installed)
+            out = self.dir / f"{installed}.txt"
+            self.assertEqual(notices.main(args + ["--out", str(out)]), 0)
+            outputs.append(out.read_text(encoding="utf-8"))
+        self.assertEqual(outputs[0], outputs[1])
+        self.assertIn("(platform build: licence text not copied)", outputs[0])
+        self.assertNotIn("text of", outputs[0])
+
     def test_a_missing_text_is_an_error_and_a_fallback_fixes_it(self):
         self.lock({"node_modules/a": {"version": "1.0.0", "license": "MIT"}})
         args = ["--repo", str(self.dir), "--name", "X", "--npm", ".", "--out", str(self.dir / "N.txt")]

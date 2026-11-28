@@ -9,9 +9,8 @@ Paths are relative to --repo. The options may be repeated.
 Covered: Rust (cargo metadata --all-features, workspace crates left out), npm (package-lock.json, production packages,
 texts from node_modules, so run `npm ci --omit=dev` first), Swift (Package.resolved; texts from .build/checkouts or
 --swift-checkouts), Gradle (gradle.lockfile only, no POM lookup, texts only from fallback folders), downloaded files
-from a pins file. An optional npm package for another platform that is not installed is listed without text (a sibling's
-text usually covers it), so the output depends on the platform it was made on. A component with no licence text is an
-error: add the files to a fallback folder as <name>-<version>/ (scoped npm names use __ for /, Gradle uses
+from a pins file. An npm platform build (a package with os or cpu in the lock file) is listed without text unless a
+fallback has one, so the output is the same on every platform. A component with no licence text is an error: add the files to a fallback folder as <name>-<version>/ (scoped npm names use __ for /, Gradle uses
 group_artifact-version)."""
 import argparse
 import json
@@ -92,21 +91,24 @@ def npm(folder, fallbacks):
     lock = json.loads((folder / "package-lock.json").read_text(encoding="utf-8"))
     found = {}
     for path, entry in lock.get("packages", {}).items():
-        if not path or "node_modules/" not in path or entry.get("link") or entry.get("dev") or entry.get("devOptional"):
+        if not path or "node_modules/" not in path or entry.get("link") or entry.get("dev"):
             continue
         name = path.rsplit("node_modules/", 1)[1]
         version = entry.get("version", "")
-        pkg_dir = folder / path
+        key = f"{name.replace('/', '__')}-{version}"
+        platform = "os" in entry or "cpu" in entry
+        # a platform build is only installed on its own platform, so its text never comes from node_modules
+        pkg_dir = None if platform else folder / path
         licence = entry.get("license")
         if not isinstance(licence, str):
             licence = None
-            manifest = pkg_dir / "package.json"
-            if manifest.is_file():
+            manifest = folder / path / "package.json"
+            if not platform and manifest.is_file():
                 value = json.loads(manifest.read_text(encoding="utf-8")).get("license")
                 licence = value if isinstance(value, str) else (value or {}).get("type")
-        files = licence_files(pkg_dir, fallbacks, f"{name.replace('/', '__')}-{version}")
-        if entry.get("optional") and not pkg_dir.is_dir() and not files:
-            files = None  # a platform build npm did not install here
+        files = licence_files(pkg_dir, fallbacks, key)
+        if platform and not files:
+            files = None
         source = f"https://www.npmjs.com/package/{name}/v/{version}"
         found[(name, version)] = (licence or guess_licence(files), source, files)
     return [(n, v, lic, src, files) for (n, v), (lic, src, files) in found.items()]
@@ -184,8 +186,9 @@ def render(name, groups, header="", pins_text="", components=(), extra=""):
     for title, rows in groups.items():
         if rows:
             lines += [title, ""]
-            for n, v, lic, src, _ in sorted(rows, key=lambda r: (r[0], r[1])):
-                lines.append(f"{n} {v}".rstrip() + f"\n  {lic}\n  {src}")
+            for n, v, lic, src, files in sorted(rows, key=lambda r: (r[0], r[1])):
+                note = "\n  (platform build: licence text not copied)" if files is None else ""
+                lines.append(f"{n} {v}".rstrip() + f"\n  {lic}\n  {src}{note}")
             lines.append("")
     if pins_text and pin_rows(pins_text):
         lines += ["Downloaded files", ""]
