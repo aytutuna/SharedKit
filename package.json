@@ -6,9 +6,11 @@
   "type": "module",
   "exports": {
     "./mail": {
-      "types": "./mail/src/index.ts",
-      "default": "./mail/src/index.ts"
+      "types": "./mail/dist/index.d.ts",
+      "default": "./mail/dist/index.js"
     }
   },
-  "files": ["mail/src"]
+  "files": [
+    "mail/dist"
+  ]
 }

@@ -22,11 +22,10 @@ function unbase64(s: string): Uint8Array<ArrayBuffer> | null {
 // Resend signs with Svix: HMAC-SHA256 over "id.timestamp.body" with the bytes behind the whsec_ secret.
 // `body` must be the raw request text, not re-serialised JSON.
 export async function verifyWebhook(body: string, headers: WebhookHeaders, secret: string | null | undefined, o: WebhookOptions = {}): Promise<boolean> {
-  const h =
-    "get" in headers && typeof headers.get === "function"
+  const { id, timestamp, signature } =
+    "get" in headers
       ? { id: headers.get("svix-id"), timestamp: headers.get("svix-timestamp"), signature: headers.get("svix-signature") }
       : headers;
-  const { id, timestamp, signature } = h;
   if (!id || !timestamp || !signature || typeof secret !== "string" || !secret.startsWith("whsec_")) return false;
   if (!/^\d{1,12}$/.test(timestamp)) return false;
   const now = o.now ?? Date.now();

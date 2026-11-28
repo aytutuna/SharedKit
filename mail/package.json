@@ -6,12 +6,21 @@
   "type": "module",
   "exports": {
     ".": {
-      "types": "./src/index.ts",
-      "default": "./src/index.ts"
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
     }
   },
-  "files": ["src"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
-    "test": "node --test \"test/*.test.ts\""
+    "test": "node --test \"test/*.test.ts\"",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p consumer/tsconfig.dom.json && tsc -p consumer/tsconfig.workers.json && tsc -p consumer/tsconfig.node.json && node node_modules/typescript-7/bin/tsc -p consumer/tsconfig.dom.json && node node_modules/typescript-7/bin/tsc -p consumer/tsconfig.workers.json"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261128.1",
+    "typescript": "5.9.3",
+    "typescript-7": "npm:typescript@7.0.2"
   }
 }
