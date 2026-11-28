@@ -1,0 +1,6 @@
+DocAligner FastViT-T8 corner model {{pin:docaligner-model:version}} (Apache-2.0), by DocsaidLab, https://github.com/DocsaidLab/DocAligner
+
+  Licensed under the Apache License, Version 2.0; the licence text is at https://www.apache.org/licenses/LICENSE-2.0 and in
+  the project's LICENSE file. The model is used as published, except for the copy made for tract (the file named
+  fastvit_t8_h_e_bifpn_256_fp32-tract.onnx), which tools/patch_einsum.py changes to rewrite its Einsum operators. The
+  software is distributed on an "AS IS" basis, without warranties or conditions of any kind.

@@ -1,0 +1,16 @@
+{
+  "name": "@sharedkit/kit",
+  "version": "0.1.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "exports": {
+    "./mail": {
+      "types": "./mail/dist/index.d.ts",
+      "default": "./mail/dist/index.js"
+    }
+  },
+  "files": [
+    "mail/dist"
+  ]
+}
