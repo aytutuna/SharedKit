@@ -1,0 +1,53 @@
+name: Signed Mac download
+description: Signs a built app with a Developer ID certificate, notarizes and staples it, and writes a zip (and a dmg) with a SHA-256 file. Uploads nothing.
+inputs:
+  app:
+    description: Path of the built .app.
+    required: true
+  name:
+    required: true
+  version:
+    required: true
+  out:
+    required: true
+  entitlements:
+    description: Entitlements file for the app, if it needs one.
+  dmg:
+    default: 'false'
+  cert-p12-base64:
+    description: The Developer ID Application .p12, base64.
+    required: true
+  cert-password:
+    required: true
+  key-id:
+    required: true
+  issuer-id:
+    required: true
+  private-key:
+    description: The text of the team API key .p8, for notarytool.
+    required: true
+  dry-run:
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        APP: ${{ inputs.app }}
+        NAME: ${{ inputs.name }}
+        VERSION: ${{ inputs.version }}
+        OUT: ${{ inputs.out }}
+        ENT: ${{ inputs.entitlements }}
+        DMG: ${{ inputs.dmg }}
+        DRY: ${{ inputs.dry-run }}
+        MACOS_CERT_P12_BASE64: ${{ inputs.cert-p12-base64 }}
+        MACOS_CERT_P12_PASSWORD: ${{ inputs.cert-password }}
+        APPSTORE_KEY_ID: ${{ inputs.key-id }}
+        APPSTORE_ISSUER_ID: ${{ inputs.issuer-id }}
+        APPSTORE_PRIVATE_KEY: ${{ inputs.private-key }}
+      run: |
+        args=(--app "$APP" --name "$NAME" --version "$VERSION" --out "$OUT")
+        [ -z "$ENT" ] || args+=(--entitlements "$ENT")
+        [ "$DMG" != true ] || args+=(--dmg)
+        [ "$DRY" != true ] || args+=(--dry-run)
+        bash "$GITHUB_ACTION_PATH/../../release/mac_download.sh" "${args[@]}"

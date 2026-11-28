@@ -1,0 +1,33 @@
+name: Signed Android build
+description: Builds the signed release APK and/or AAB with the app's own Gradle signing setup and writes them with a SHA-256 file.
+inputs:
+  project:
+    description: The Android project folder, with gradlew.
+    required: true
+  name:
+    required: true
+  version:
+    required: true
+  out:
+    required: true
+  module:
+    default: app
+  formats:
+    description: apk, aab or both.
+    default: both
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        PROJECT: ${{ inputs.project }}
+        NAME: ${{ inputs.name }}
+        VERSION: ${{ inputs.version }}
+        OUT: ${{ inputs.out }}
+        MODULE: ${{ inputs.module }}
+        FORMATS: ${{ inputs.formats }}
+      run: |
+        args=(--project "$PROJECT" --name "$NAME" --version "$VERSION" --out "$OUT" --module "$MODULE")
+        [ "$FORMATS" = aab ] || args+=(--apk)
+        [ "$FORMATS" = apk ] || args+=(--aab)
+        bash "$GITHUB_ACTION_PATH/../../release/android_build.sh" "${args[@]}"
