@@ -1,0 +1,51 @@
+# Called from an app: uses: aytutuna/SharedKit/.github/workflows/notices.yml@<sha>, with kit-ref set to the same sha.
+name: notices
+on:
+  workflow_call:
+    inputs:
+      kit-ref:
+        description: commit of SharedKit whose tools to run
+        required: true
+        type: string
+      notices-args:
+        description: arguments for checks/notices/notices.py after --repo, for example '--name "Lazy Print" --cargo core/Cargo.toml'
+        required: true
+        type: string
+      npm-dir:
+        description: folder to run npm ci --omit=dev in first, when notices-args has --npm
+        type: string
+        default: ""
+      deny-manifest:
+        description: Cargo.toml to run cargo-deny on with the shared deny.toml, empty to skip
+        type: string
+        default: ""
+
+jobs:
+  notices:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: app
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: aytutuna/SharedKit
+          ref: ${{ inputs.kit-ref }}
+          path: kit
+      - if: inputs.npm-dir != ''
+        working-directory: app/${{ inputs.npm-dir }}
+        run: npm ci --omit=dev --ignore-scripts
+      - name: notices are current
+        run: python3 kit/checks/notices/notices.py --repo app --check ${{ inputs.notices-args }}
+      - if: inputs.deny-manifest != ''
+        id: deny
+        run: echo "version=$(cat kit/checks/notices/CARGO_DENY_VERSION)" >> "$GITHUB_OUTPUT"
+      - if: inputs.deny-manifest != ''
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cargo/bin/cargo-deny
+          key: cargo-deny-${{ steps.deny.outputs.version }}-${{ runner.os }}
+      - if: inputs.deny-manifest != ''
+        run: cargo deny --version 2>/dev/null | grep -qx "cargo-deny ${{ steps.deny.outputs.version }}" || cargo install cargo-deny --version ${{ steps.deny.outputs.version }} --locked
+      - if: inputs.deny-manifest != ''
+        run: cargo deny --manifest-path app/${{ inputs.deny-manifest }} --config kit/checks/notices/deny.toml check licenses bans sources
