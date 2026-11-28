@@ -8,7 +8,7 @@
 Paths are relative to --repo. The options may be repeated.
 Covered: Rust (cargo metadata --all-features, workspace crates left out), npm (package-lock.json, production packages,
 texts from node_modules, so run `npm ci --omit=dev` first), Swift (Package.resolved; texts from .build/checkouts or
---swift-checkouts), Gradle (gradle.lockfile only, no POM lookup, texts only from fallback folders), downloaded files
+--swift-checkouts), Gradle (gradle.lockfile, release runtime classpaths only, no POM lookup, texts only from fallback folders), downloaded files
 from a pins file. An npm platform build (a package with os or cpu in the lock file) is listed without text unless a
 fallback has one, so the output is the same on every platform. A component with no licence text is an error: add the files to a fallback folder as <name>-<version>/ (scoped npm names use __ for /, Gradle uses
 group_artifact-version)."""
@@ -23,6 +23,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 LICENCE_FILE = re.compile(r"(LICEN[CS]E|COPYING|NOTICE|UNLICENSE)", re.I)
 COMPOSED = "no licence file published"
+SHIPPED_CONFIG = re.compile(r"(release\w*)?[rR]untimeClasspath")
+TEST_CONFIG = re.compile(r"UnitTest|AndroidTest|Test")
 UNIFFI_NOTE = "UniFFI (MPL-2.0) is used unmodified; its source is at https://github.com/mozilla/uniffi-rs."
 
 
@@ -137,7 +139,7 @@ def gradle(lockfile, fallbacks):
         if not line or line.startswith("#") or line.startswith("empty="):
             continue
         coords, _, configs = line.partition("=")
-        if all(re.match(r"(test|androidTest|lint)", c, re.I) for c in configs.split(",")):
+        if not any(SHIPPED_CONFIG.fullmatch(c) and not TEST_CONFIG.search(c) for c in configs.split(",")):
             continue
         group, artifact, version = coords.split(":")[:3]
         files = licence_files(None, fallbacks, f"{group}_{artifact}-{version}")

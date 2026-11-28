@@ -166,12 +166,22 @@ class Others(Scratch):
             self.assertEqual(rows[0][:3], ("Foo" if i == 0 else "foo", "1.2.3", "MIT"))
             self.assertTrue(rows[0][4])
 
-    def test_gradle_skips_test_only_libraries(self):
-        write(self.dir / "gradle.lockfile", "# comment\nx:lib:1.0=releaseRuntimeClasspath,testRuntimeClasspath\ny:t:2.0=testRuntimeClasspath\nempty=\n")
+    def test_gradle_keeps_only_release_runtime_classpaths(self):
+        lines = [
+            "# comment",
+            "x:lib:1.0=releaseRuntimeClasspath,debugRuntimeClasspath",
+            "k:kotlin:1.0=releaseUnitTestRuntimeClasspath,releaseAndroidTestRuntimeClasspath",
+            "d:dbg:1.0=debugRuntimeClasspath",
+            "t:tool:1.0=kotlinCompilerClasspath,lintClassPath",
+            "j:jvm:2.0=runtimeClasspath",
+            "empty=",
+        ]
+        write(self.dir / "gradle.lockfile", chr(10).join(lines))
         fb = self.dir / "fb"
-        write(fb / "x_lib-1.0" / "LICENSE", MIT)
+        for key in ("x_lib-1.0", "j_jvm-2.0"):
+            write(fb / key / "LICENSE", MIT)
         rows = notices.gradle(self.dir / "gradle.lockfile", [fb])
-        self.assertEqual([(r[0], r[1], r[2]) for r in rows], [("x:lib", "1.0", "MIT")])
+        self.assertEqual(sorted(r[0] for r in rows), ["j:jvm", "x:lib"])
 
     def test_pins_and_components_fill_in_versions(self):
         text = notices.render("X", {}, pins_text=PINS, components=["onnxruntime"])
