@@ -16,10 +16,11 @@ which is enough to check that a package builds but not to submit it.
 -StageHook <script> runs for each package as & hook -Stage <dir> -Arch <arch> -Publish <dir> -Root <dir>
 before the manifest is written; it adds files or throws. -LanguagesFile lists the shipping languages
 (en becomes en-US): the manifest's Resources are rewritten from it and the publish must hold exactly
-those language folders. -ArmMinVersion raises the arm64 package's MinVersion. -GreenWorkflows with
--GreenRepo refuses to build unless the checkout is a clean, green main commit (skipped in GitHub
-Actions); the built dll must then say that commit in its product version. -StageOnly stops after the
-staged layout and manifest, without the SDK tools.
+those language folders. -ArmMinVersion raises the arm64 package's MinVersion. -GreenRepo and
+-GreenWorkflows refuse to build unless the checkout is a clean, green main commit (skipped in GitHub
+Actions), and the built dll must then say that commit in its product version. They are required
+unless -AllowPlaceholders, -StageOnly or -SkipGreenCheck is given. -StageOnly stops after the staged
+layout and manifest, without the SDK tools.
 #>
 param(
     [Parameter(Mandatory)] [string] $Name,
@@ -39,6 +40,7 @@ param(
     [string] $ArmMinVersion,
     [string] $GreenRepo,
     [string[]] $GreenWorkflows,
+    [switch] $SkipGreenCheck,
     [switch] $StageOnly
 )
 
@@ -55,6 +57,9 @@ if (-not $AllowPlaceholders -and -not ($IdentityName -and $Publisher -and $Publi
     throw 'Give -IdentityName, -Publisher and -PublisherDisplayName (or set STORE_IDENTITY_NAME, STORE_PUBLISHER and STORE_PUBLISHER_DISPLAY_NAME): they come from Partner Center, Product identity.'
 }
 if (-not ($X64 -or $Arm64)) { throw 'Give -X64, -Arm64 or both.' }
+if (-not ($GreenRepo -and $GreenWorkflows) -and -not ($AllowPlaceholders -or $StageOnly -or $SkipGreenCheck -or $env:GITHUB_ACTIONS)) {
+    throw 'Give -GreenRepo and -GreenWorkflows so a package is only built from a green main commit (or -SkipGreenCheck for a local trial).'
+}
 
 $sha = $null
 if ($GreenWorkflows -and -not $env:GITHUB_ACTIONS) {
@@ -126,11 +131,16 @@ function New-Package([string] $publish, [string] $arch) {
     if ($ArmMinVersion -and $arch -eq 'arm64') { $manifest = [regex]::Replace($manifest, 'MinVersion="[^"]*"', "MinVersion=`"$ArmMinVersion`"") }
     if ($languages) {
         $resources = ($languages | ForEach-Object { "    <Resource Language=`"$(if ($_ -eq 'en') { 'en-US' } else { $_ })`" />" }) -join "`n"
-        $manifest = [regex]::Replace($manifest, '(?s)(<Resources>\r?\n).*?(\r?\n  </Resources>)', { param($m) $m.Groups[1].Value + $resources + $m.Groups[2].Value })
+        $pattern = '(?s)(<Resources>[ 	]*?
+).*?(?
+[ 	]*</Resources>)'
+        if ($manifest -notmatch $pattern) { throw 'Package.appxmanifest has no <Resources> block to fill from the languages file' }
+        $manifest = [regex]::Replace($manifest, $pattern, { param($m) $m.Groups[1].Value + $resources + $m.Groups[2].Value })
     }
     if ($IdentityName) { $manifest = $manifest.Replace('PartnerCenterIdentityName', $IdentityName) }
     if ($Publisher) { $manifest = $manifest.Replace('CN=PartnerCenterPublisher', $Publisher) }
     if ($PublisherDisplayName) { $manifest = $manifest.Replace('PartnerCenterPublisherDisplayName', $PublisherDisplayName) }
+    if (-not $AllowPlaceholders -and $manifest -match 'PartnerCenter') { throw 'Package.appxmanifest still holds PartnerCenter placeholders after the identity values were filled in' }
     [IO.File]::WriteAllText((Join-Path $stage 'AppxManifest.xml'), $manifest, (New-Object Text.UTF8Encoding $false))
     if ($StageOnly) { return $stage }
 

@@ -56,12 +56,22 @@ Check 'pdb dropped, assets and notices in' {
     foreach ($f in 'Fake.exe', 'Assets/logo.png', 'DOTNET-THIRD-PARTY-NOTICES.txt') { if (-not (Test-Path (Join-Path $out "stage-x64/$f"))) { throw "$f missing" } }
     if (Test-Path (Join-Path $out 'stage-x64/Fake.pdb')) { throw 'pdb kept' }
 } ''
+Check 'green check required' { & $script -Name Fake -X64 (Join-Path $tmp 'publish-x64') -Out $out -Root $app -IdentityName a -Publisher b -PublisherDisplayName c } 'GreenRepo'
 Check 'identity required' { & $script @common } 'Give -IdentityName'
 Check 'placeholders allowed' { & $script @common -AllowPlaceholders } ''
 Check 'language folders must match' {
     New-File (Join-Path $app 'langs2.txt') "en`nde`nfr"
     & $script @common -AllowPlaceholders -LanguagesFile langs2.txt
 } 'holds the languages'
+$manifestPath = Join-Path $app 'store/windows/Package.appxmanifest'
+$original = Get-Content $manifestPath -Raw
+Set-Content $manifestPath ($original -replace '  </Resources>', "`t</Resources>") -Encoding ASCII
+Check 'tab-indented Resources block' { & $script @common -AllowPlaceholders -LanguagesFile langs.txt } ''
+Set-Content $manifestPath ($original -replace '(?s)<Resources>.*</Resources>', '') -Encoding ASCII
+Check 'missing Resources block' { & $script @common -AllowPlaceholders -LanguagesFile langs.txt } 'no <Resources> block'
+Set-Content $manifestPath ($original -replace '</Package>', '<X Name="PartnerCenterOther" /></Package>') -Encoding ASCII
+Check 'leftover placeholder' { & $script @common -IdentityName a -Publisher b -PublisherDisplayName c } 'still holds PartnerCenter'
+Set-Content $manifestPath $original -Encoding ASCII
 Check 'exe required' { & $script -Name Other -X64 (Join-Path $tmp 'publish-x64') -Out $out -Root $app -AllowPlaceholders -StageOnly } 'Other.exe is not in'
 
 Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
