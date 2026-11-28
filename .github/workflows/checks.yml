@@ -15,6 +15,20 @@ jobs:
           persist-credentials: false
       - run: python3 -m unittest discover -s checks/notices/tests
       - run: python3 -m unittest discover -s checks/languages/tests
+  mail:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+      - run: npm test
+        working-directory: mail
   deny:
     runs-on: ubuntu-latest
     timeout-minutes: 30
