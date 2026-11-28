@@ -7,7 +7,7 @@
 
 Formats (the app's files stay as they are):
   json     DIR/<code>.json, one object per language; --section picks a sub-object; base is DIR/<base>.json or --base-file
-           (an object whose keys are the texts; its values are not read)
+           (an object whose keys are the English texts, compared as the base text)
   android  DIR/values*/strings.xml (string and plurals; translatable="false" is skipped)
   xcstrings  one or more --file catalogs, languages read from the catalog
   js       DIR/<code>.js or .ts holding LANG['code'] = {...}, I18n.add('code', {...}) or const x: T = {...}; the base
@@ -65,7 +65,7 @@ def load_json(repo, args):
     langs = {f.stem: flatten(pick(read_json(f), args.section)) for f in sorted(folder.glob("*.json"))
              if f.stem != "languages" and f != (repo / args.base_file if args.base_file else None)}
     if args.base_file:
-        base = dict.fromkeys(read_json(repo / args.base_file))
+        base = {k: k for k in read_json(repo / args.base_file)}
     else:
         base = langs.pop(args.base_lang)
     langs.pop(args.base_lang, None)

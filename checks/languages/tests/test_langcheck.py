@@ -86,8 +86,15 @@ class Adapters(unittest.TestCase):
         code, report = self.run_tool("--format", "json", "--dir", "lang", "--base-file", "shared.json", "--section", "strings")
         self.assertEqual(code, 1)
         self.assertIn("de: 1 empty", report)
+        self.assertNotIn("placeholders", report)
         self.assertIn("not in the list: xx", report)
         self.assertIn("missing languages", report)
+
+    def test_json_base_keys_are_the_expected_text(self):
+        write(self.dir / "shared.json", json.dumps({"Page {0} of {1}": {}, "Copy": {}}))
+        write(self.dir / "lang/de.json", json.dumps({"strings": {"Page {0} of {1}": "Seite {0}", "Copy": "Kopie"}}))
+        code, report = self.run_tool("--format", "json", "--dir", "lang", "--base-file", "shared.json", "--section", "strings")
+        self.assertIn("de: 1 placeholders", report)
 
     def test_android_folders_map_to_the_list(self):
         write(self.dir / "res/values/strings.xml", '<resources><string name="a">Hi %1$s</string><string name="t" translatable="false">x</string>'
