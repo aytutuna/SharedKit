@@ -140,8 +140,14 @@ class Npm(Scratch):
             self.assertEqual(notices.main(args + ["--out", str(out)]), 0)
             outputs.append(out.read_text(encoding="utf-8"))
         self.assertEqual(outputs[0], outputs[1])
-        self.assertIn("(platform build: licence text not copied)", outputs[0])
+        self.assertIn("(optional package: licence text not copied)", outputs[0])
         self.assertNotIn("text of", outputs[0])
+
+    def test_an_optional_package_without_platform_fields_is_not_read_from_node_modules(self):
+        self.lock({"node_modules/o": {"version": "1.0.0", "license": "MIT", "optional": True}})
+        write(self.dir / "node_modules/o/LICENSE", "installed here only")
+        rows = notices.npm(self.dir, [])
+        self.assertIsNone(rows[0][4])
 
     def test_a_missing_text_is_an_error_and_a_fallback_fixes_it(self):
         self.lock({"node_modules/a": {"version": "1.0.0", "license": "MIT"}})

@@ -9,7 +9,7 @@ Paths are relative to --repo. The options may be repeated.
 Covered: Rust (all features, normal dependencies on every target; dev and build dependencies and workspace crates left out), npm (package-lock.json, production packages,
 texts from node_modules, so run `npm ci --omit=dev` first), Swift (Package.resolved; texts from .build/checkouts or
 --swift-checkouts), Gradle (gradle.lockfile, release runtime classpaths only, no POM lookup, texts only from fallback folders), downloaded files
-from a pins file. An npm platform build (a package with os or cpu in the lock file) is listed without text unless a
+from a pins file. An optional npm package (optional, os or cpu in the lock file) is listed without text unless a
 fallback has one, so the output is the same on every platform. A component with no licence text is an error: add the files to a fallback folder as <name>-<version>/ (scoped npm names use __ for /, Gradle uses
 group_artifact-version)."""
 import argparse
@@ -101,8 +101,8 @@ def npm(folder, fallbacks):
         name = path.rsplit("node_modules/", 1)[1]
         version = entry.get("version", "")
         key = f"{name.replace('/', '__')}-{version}"
-        platform = "os" in entry or "cpu" in entry
-        # a platform build is only installed on its own platform, so its text never comes from node_modules
+        platform = "os" in entry or "cpu" in entry or bool(entry.get("optional"))
+        # an optional or platform package is only installed where npm finds it fit, so its text never comes from node_modules
         pkg_dir = None if platform else folder / path
         licence = entry.get("license")
         if not isinstance(licence, str):
@@ -201,7 +201,7 @@ def render(name, groups, header="", pins_text="", components=(), extra=""):
         if rows:
             lines += [title, ""]
             for n, v, lic, src, files in sorted(rows, key=lambda r: (r[0], r[1])):
-                note = "\n  (platform build: licence text not copied)" if files is None else ""
+                note = "\n  (optional package: licence text not copied)" if files is None else ""
                 lines.append(f"{n} {v}".rstrip() + f"\n  {lic}\n  {src}{note}")
             lines.append("")
     if pins_text and pin_rows(pins_text):
