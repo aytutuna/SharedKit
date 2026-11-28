@@ -131,9 +131,7 @@ function New-Package([string] $publish, [string] $arch) {
     if ($ArmMinVersion -and $arch -eq 'arm64') { $manifest = [regex]::Replace($manifest, 'MinVersion="[^"]*"', "MinVersion=`"$ArmMinVersion`"") }
     if ($languages) {
         $resources = ($languages | ForEach-Object { "    <Resource Language=`"$(if ($_ -eq 'en') { 'en-US' } else { $_ })`" />" }) -join "`n"
-        $pattern = '(?s)(<Resources>[ 	]*?
-).*?(?
-[ 	]*</Resources>)'
+        $pattern = '(?s)(<Resources>[ \t]*\r?\n).*?(\r?\n[ \t]*</Resources>)'
         if ($manifest -notmatch $pattern) { throw 'Package.appxmanifest has no <Resources> block to fill from the languages file' }
         $manifest = [regex]::Replace($manifest, $pattern, { param($m) $m.Groups[1].Value + $resources + $m.Groups[2].Value })
     }
