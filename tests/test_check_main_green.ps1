@@ -1,6 +1,7 @@
 # Runs the PowerShell main guard against a fake gh function and a throwaway git repo.
 #   powershell tests/test_check_main_green.ps1
 $ErrorActionPreference = 'Stop'
+$env:GITHUB_SHA = $null; $env:GITHUB_REPOSITORY = $null
 $guard = Join-Path (Split-Path $PSScriptRoot) 'release/check_main_green.ps1'
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('guard-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory $tmp | Out-Null

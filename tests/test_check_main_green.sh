@@ -4,6 +4,7 @@ set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 guard=$here/../release/check_main_green.sh
 tmp=$(mktemp -d)
+unset GITHUB_SHA GITHUB_REPOSITORY
 trap 'rm -rf "$tmp"' EXIT
 export FAKE_DIR=$tmp/fake FAKE_LOG=$tmp/log PATH="$here/fakes:$PATH"
 mkdir "$FAKE_DIR" "$tmp/repo"
