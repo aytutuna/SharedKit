@@ -34,8 +34,9 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
-      # This commit is not on main, so the guard has to refuse it; that proves the action finds its
-      # script, reaches the API with the token and reads the answer.
+      # The guard has to refuse here: off main this commit is not on main, and on main the ci.yml run
+      # for it is still in progress. Either way that shows the action finds its script, reaches the
+      # API with the token and reads the answer.
       - id: guard
         continue-on-error: true
         uses: ./actions/main-green
