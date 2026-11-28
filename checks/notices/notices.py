@@ -218,12 +218,16 @@ def render(name, groups, header="", pins_text="", components=(), extra=""):
     return "\n".join(lines).rstrip("\n") + "\n"
 
 
+def under(root, path):
+    return Path(path) if Path(path).is_absolute() else root / path
+
+
 def collect(args, root):
-    fallbacks = [Path(f) for f in args.fallback] + [HERE / "licences"]
+    fallbacks = [under(root, f) for f in args.fallback] + [HERE / "licences"]
     groups = {}
     groups["Rust crates"] = [r for m in args.cargo for r in cargo(root / m, fallbacks)]
     groups["npm packages"] = [r for d in args.npm for r in npm(root / d, fallbacks)]
-    checkouts = Path(args.swift_checkouts) if args.swift_checkouts else root / ".build" / "checkouts"
+    checkouts = under(root, args.swift_checkouts) if args.swift_checkouts else root / ".build" / "checkouts"
     groups["Swift packages"] = [r for f in args.swift for r in swift(root / f, checkouts, fallbacks)]
     groups["Gradle libraries"] = [r for f in args.gradle for r in gradle(root / f, fallbacks)]
     missing = sorted(f"{n} {v}" for rows in groups.values() for n, v, _, _, files in rows if files == [])
@@ -255,9 +259,9 @@ def main(argv=None):
     except MissingTexts as err:
         print(err, file=sys.stderr)
         return 1
-    read = lambda p: (root / p).read_text(encoding="utf-8") if p else ""
+    read = lambda p: under(root, p).read_text(encoding="utf-8") if p else ""
     text = render(args.name, groups, read(args.header), read(args.pins), args.component, read(args.extra))
-    target = Path(args.out) if args.out else root / "THIRD-PARTY-NOTICES.txt"
+    target = under(root, args.out) if args.out else root / "THIRD-PARTY-NOTICES.txt"
     if args.check:
         if not target.exists() or target.read_text(encoding="utf-8") != text:
             print(f"{target.name} is out of date: run notices.py without --check", file=sys.stderr)

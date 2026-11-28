@@ -154,6 +154,17 @@ class Npm(Scratch):
         self.assertEqual(notices.main(args + ["--check"]), 1)
 
 
+class Paths(Scratch):
+    def test_relative_paths_are_under_the_repo(self):
+        write(self.dir / "package-lock.json", json.dumps({"packages": {"node_modules/a": {"version": "1.0.0", "license": "MIT"}}}))
+        write(self.dir / "fb" / "a-1.0.0" / "LICENSE", MIT)
+        args = ["--repo", str(self.dir), "--name", "X", "--npm", ".", "--fallback", "fb", "--out", "out/N.txt"]
+        (self.dir / "out").mkdir()
+        self.assertEqual(notices.main(args), 0)
+        self.assertTrue((self.dir / "out" / "N.txt").is_file())
+        self.assertEqual(notices.main(args + ["--check"]), 0)
+
+
 class Others(Scratch):
     def test_swift_pins_of_both_file_versions(self):
         state = {"version": "1.2.3", "revision": "r"}

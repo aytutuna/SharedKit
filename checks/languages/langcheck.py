@@ -227,9 +227,13 @@ class Languages:
         return self.index.get(code.lower())
 
 
+def under(repo, path):
+    return Path(path) if Path(path).is_absolute() else repo / path
+
+
 def run(args, out):
     repo = Path(args.repo)
-    rows = json.loads(Path(args.languages).read_text(encoding="utf-8"))
+    rows = json.loads(under(repo, args.languages).read_text(encoding="utf-8"))
     langs = Languages(rows, dict(a.split("=", 1) for a in args.alias))
     base, found = ADAPTERS[args.format](repo, args)
     base = {k: v for k, v in base.items() if k not in args.ignore}
@@ -303,7 +307,8 @@ def main(argv=None):
     ap.add_argument("--report")
     ap.add_argument("--compare-list")
     args = ap.parse_args(argv)
-    out = open(args.report, "w", encoding="utf-8", newline="\n") if args.report else sys.stdout
+    report = under(Path(args.repo), args.report) if args.report else None
+    out = open(report, "w", encoding="utf-8", newline="\n") if report else sys.stdout
     try:
         if args.compare_list:
             compare_list(args.compare_list, out)

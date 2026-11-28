@@ -82,8 +82,7 @@ class Adapters(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.dir, True)
 
     def run_tool(self, *args):
-        out = io.StringIO()
-        code = langcheck.main(["--repo", str(self.dir), *args, "--report", str(self.dir / "r.txt")])
+        code = langcheck.main(["--repo", str(self.dir), *args, "--report", "r.txt"])
         return code, (self.dir / "r.txt").read_text(encoding="utf-8")
 
     def test_json_files_with_a_section_and_a_base_file(self):
