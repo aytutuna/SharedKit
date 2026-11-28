@@ -1,0 +1,27 @@
+{
+  "name": "@sharedkit/auth",
+  "version": "0.1.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "test": "vitest run",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p consumer/tsconfig.dom.json && tsc -p consumer/tsconfig.workers.json && tsc -p consumer/tsconfig.node.json && node node_modules/typescript-7/bin/tsc -p consumer/tsconfig.dom.json && node node_modules/typescript-7/bin/tsc -p consumer/tsconfig.workers.json"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261128.1",
+    "typescript": "5.9.3",
+    "typescript-7": "npm:typescript@7.0.2",
+    "vitest": "4.1.12"
+  }
+}
