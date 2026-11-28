@@ -24,7 +24,7 @@ jobs:
       - name: baseline loads and passes on a fixture crate
         run: |
           mkdir -p "$RUNNER_TEMP/fx/src"
-          printf '[package]\nname = "fx"\nversion = "0.1.0"\nedition = "2021"\n' > "$RUNNER_TEMP/fx/Cargo.toml"
+          printf '[package]\nname = "fx"\nversion = "0.1.0"\nedition = "2021"\npublish = false\n' > "$RUNNER_TEMP/fx/Cargo.toml"
           : > "$RUNNER_TEMP/fx/src/lib.rs"
           cargo generate-lockfile --manifest-path "$RUNNER_TEMP/fx/Cargo.toml"
           cargo deny --manifest-path "$RUNNER_TEMP/fx/Cargo.toml" --config checks/notices/deny.toml check licenses bans sources
