@@ -1,42 +1,60 @@
 # Called from an app: uses: aytutuna/SharedKit/.github/workflows/notices.yml@<sha>, with kit-ref set to the same sha.
+# Inputs reach the shell as environment variables; pass constants, never pull request text or other untrusted values.
 name: notices
 on:
   workflow_call:
     inputs:
       kit-ref:
-        description: commit of SharedKit whose tools to run
+        description: commit of SharedKit whose tools to run (a constant)
         required: true
         type: string
       notices-args:
-        description: arguments for checks/notices/notices.py after --repo, for example '--name "Lazy Print" --cargo core/Cargo.toml'
+        description: arguments for checks/notices/notices.py after --repo, one argument per line (constants), for example "--name", "Lazy Print", "--cargo", "core/Cargo.toml" each on its own line
         required: true
         type: string
       npm-dir:
-        description: folder to run npm ci --omit=dev in first, when notices-args has --npm
+        description: folder to run npm ci --omit=dev in first, when notices-args has --npm (a constant)
         type: string
         default: ""
       deny-manifest:
-        description: Cargo.toml to run cargo-deny on with the shared deny.toml, empty to skip
+        description: Cargo.toml to run cargo-deny on with the shared deny.toml, empty to skip (a constant)
+        type: string
+        default: ""
+      deny-checks:
+        description: cargo-deny checks to run; call once with the default on every push and once with "advisories" on a schedule (a constant)
+        type: string
+        default: licenses bans sources
+      deny-allow-git:
+        description: git sources the app may depend on, space separated (constants, for example its own shared-library repository)
         type: string
         default: ""
 
 jobs:
   notices:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           path: app
+          persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: aytutuna/SharedKit
           ref: ${{ inputs.kit-ref }}
           path: kit
+          persist-credentials: false
       - if: inputs.npm-dir != ''
         working-directory: app/${{ inputs.npm-dir }}
         run: npm ci --omit=dev --ignore-scripts
       - name: notices are current
-        run: python3 kit/checks/notices/notices.py --repo app --check ${{ inputs.notices-args }}
+        env:
+          NOTICES_ARGS: ${{ inputs.notices-args }}
+        run: |
+          mapfile -t args <<< "$NOTICES_ARGS"
+          python3 kit/checks/notices/notices.py --repo app --check "${args[@]}"
       - if: inputs.deny-manifest != ''
         id: deny
         run: echo "version=$(cat kit/checks/notices/CARGO_DENY_VERSION)" >> "$GITHUB_OUTPUT"
@@ -46,6 +64,16 @@ jobs:
           path: ~/.cargo/bin/cargo-deny
           key: cargo-deny-${{ steps.deny.outputs.version }}-${{ runner.os }}
       - if: inputs.deny-manifest != ''
-        run: cargo deny --version 2>/dev/null | grep -qx "cargo-deny ${{ steps.deny.outputs.version }}" || cargo install cargo-deny --version ${{ steps.deny.outputs.version }} --locked
+        env:
+          VERSION: ${{ steps.deny.outputs.version }}
+        run: cargo deny --version 2>/dev/null | grep -qx "cargo-deny $VERSION" || cargo install cargo-deny --version "$VERSION" --locked
       - if: inputs.deny-manifest != ''
-        run: cargo deny --manifest-path app/${{ inputs.deny-manifest }} --config kit/checks/notices/deny.toml check licenses bans sources
+        env:
+          MANIFEST: ${{ inputs.deny-manifest }}
+          CHECKS: ${{ inputs.deny-checks }}
+          ALLOW_GIT: ${{ inputs.deny-allow-git }}
+        run: |
+          # shellcheck disable=SC2086
+          python3 kit/checks/notices/merge_deny.py $ALLOW_GIT > "$RUNNER_TEMP/deny.toml"
+          # shellcheck disable=SC2086
+          cargo deny --locked --manifest-path "app/$MANIFEST" --config "$RUNNER_TEMP/deny.toml" check $CHECKS

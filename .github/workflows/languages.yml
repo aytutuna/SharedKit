@@ -1,27 +1,37 @@
 # Called from an app: uses: aytutuna/SharedKit/.github/workflows/languages.yml@<sha>, with kit-ref set to the same sha.
+# Inputs reach the shell as environment variables; pass constants, never pull request text or other untrusted values.
 name: languages
 on:
   workflow_call:
     inputs:
       kit-ref:
-        description: commit of SharedKit whose tools to run
+        description: commit of SharedKit whose tools to run (a constant)
         required: true
         type: string
       langcheck-args:
-        description: arguments for checks/languages/langcheck.py after --repo, for example '--format android --dir android/app/src/main/res'
+        description: arguments for checks/languages/langcheck.py after --repo, one argument per line (constants)
         required: true
         type: string
 
 jobs:
   languages:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           path: app
+          persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: aytutuna/SharedKit
           ref: ${{ inputs.kit-ref }}
           path: kit
-      - run: python3 kit/checks/languages/langcheck.py --repo app ${{ inputs.langcheck-args }}
+          persist-credentials: false
+      - env:
+          LANGCHECK_ARGS: ${{ inputs.langcheck-args }}
+        run: |
+          mapfile -t args <<< "$LANGCHECK_ARGS"
+          python3 kit/checks/languages/langcheck.py --repo app "${args[@]}"
