@@ -67,6 +67,9 @@ export class AddressCore {
   }
 
   private clock = () => this.deps.now?.() ?? Date.now();
+  private get brand() {
+    return this.deps.brand?.() ?? "Lazy";
+  }
 
   private async save(): Promise<void> {
     await this.store.put(this.s);
@@ -131,13 +134,13 @@ export class AddressCore {
     this.s.codes[purpose] = code;
     const body =
       text ? text(digits)
-      : purpose === "signup" ? `Your Lazy code is ${digits}. It confirms your new account and works for 10 minutes. If you did not ask for it, ignore this email.`
-      : purpose === "signin" ? `Your Lazy sign-in code is ${digits}. It works for 10 minutes. If you did not ask for it, ignore this email and nobody gets in.`
-      : purpose === "link" ? `Your Lazy code is ${digits}. Entering it adds Apple or Google as a way to sign in to your Lazy account, and that sign-in will open the account. It works for 10 minutes. If that was not you, ignore this email and nothing is added.`
-      : purpose === "setpw" ? `Your Lazy code is ${digits}. Setting a first password on your Lazy account needs it, and it works for 10 minutes. If you did not ask for that, ignore this email and nothing changes.`
-      : purpose === "emailold" ? `Your Lazy code is ${digits}. A change of the email of your Lazy account needs it, and it works for 10 minutes. If you did not ask for that, ignore this email and nothing changes.`
-      : `Your Lazy code is ${digits}. It confirms this address as the new email of a Lazy account and works for 10 minutes. If you did not ask for it, ignore this email.`;
-    this.later(mailTo, `Your Lazy code: ${digits}`, body, () => {
+      : purpose === "signup" ? `Your ${this.brand} code is ${digits}. It confirms your new account and works for 10 minutes. If you did not ask for it, ignore this email.`
+      : purpose === "signin" ? `Your ${this.brand} sign-in code is ${digits}. It works for 10 minutes. If you did not ask for it, ignore this email and nobody gets in.`
+      : purpose === "link" ? `Your ${this.brand} code is ${digits}. Entering it adds Apple or Google as a way to sign in to your ${this.brand} account, and that sign-in will open the account. It works for 10 minutes. If that was not you, ignore this email and nothing is added.`
+      : purpose === "setpw" ? `Your ${this.brand} code is ${digits}. Setting a first password on your ${this.brand} account needs it, and it works for 10 minutes. If you did not ask for that, ignore this email and nothing changes.`
+      : purpose === "emailold" ? `Your ${this.brand} code is ${digits}. A change of the email of your ${this.brand} account needs it, and it works for 10 minutes. If you did not ask for that, ignore this email and nothing changes.`
+      : `Your ${this.brand} code is ${digits}. It confirms this address as the new email of a ${this.brand} account and works for 10 minutes. If you did not ask for it, ignore this email.`;
+    this.later(mailTo, `Your ${this.brand} code: ${digits}`, body, () => {
       if (this.s.codes[purpose] === code) {
         if (previous) this.s.codes[purpose] = previous;
         else delete this.s.codes[purpose];
@@ -153,7 +156,7 @@ export class AddressCore {
     const slot = await this.reserveSend(now, true);
     if (slot !== "ok") return slot;
     if (this.s.account && this.s.mailTo) {
-      this.later(this.s.mailTo, "You already have a Lazy account", "Someone asked to create a Lazy account with this address, which already has one. Sign in instead; if you forgot your password, ask for a sign-in code. If it was not you, you can ignore this email.");
+      this.later(this.s.mailTo, `You already have a ${this.brand} account`, `Someone asked to create a ${this.brand} account with this address, which already has one. Sign in instead; if you forgot your password, ask for a sign-in code. If it was not you, you can ignore this email.`);
     } else {
       await this.issue("signup", canonical, typed, now);
     }
@@ -215,7 +218,7 @@ export class AddressCore {
     if (!this.ready()) return "not-configured";
     const slot = await this.reserveSend(now, true);
     if (slot !== "ok") return slot;
-    const text = change ? (digits: string) => `Your Lazy code is ${digits}. Changing the email of your Lazy account to ${change.typed} needs it, and it works for 10 minutes. If you did not ask for that, ignore this email and nothing changes.` : undefined;
+    const text = change ? (digits: string) => `Your ${this.brand} code is ${digits}. Changing the email of your ${this.brand} account to ${change.typed} needs it, and it works for 10 minutes. If you did not ask for that, ignore this email and nothing changes.` : undefined;
     await this.issue(purpose, canonical, this.s.mailTo, now, change ? { account, to: change.canonical } : account, text);
     await this.save();
     return "sent";
@@ -225,7 +228,7 @@ export class AddressCore {
   async notifyChange(to: string, text: string): Promise<boolean> {
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
-        await this.deps.mailer().send({ to, subject: "The email of your Lazy account changed", text });
+        await this.deps.mailer().send({ to, subject: `The email of your ${this.brand} account changed`, text });
         return true;
       } catch {}
     }

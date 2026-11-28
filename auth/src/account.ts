@@ -73,6 +73,9 @@ export class AccountCore {
   }
 
   private clock = () => this.deps.now?.() ?? Date.now();
+  private get brand() {
+    return this.deps.brand?.() ?? "Lazy";
+  }
 
   private async save(): Promise<void> {
     await this.store.put(this.s!);
@@ -105,7 +108,7 @@ export class AccountCore {
     if (!s.identities.some((i) => i.id === identity.id)) {
       s.identities.push(identity);
       await this.save();
-      this.notify("A sign-in method was added to your Lazy account", `${identity.provider === "apple" ? "Sign in with Apple" : "Sign in with Google"} can now sign in to your Lazy account. If that was not you, change your password and remove the sessions you do not know in the app.`);
+      this.notify(`A sign-in method was added to your ${this.brand} account`, `${identity.provider === "apple" ? "Sign in with Apple" : "Sign in with Google"} can now sign in to your ${this.brand} account. If that was not you, change your password and remove the sessions you do not know in the app.`);
     }
     return "ok";
   }
@@ -232,7 +235,7 @@ export class AccountCore {
     s.password = next;
     s.sessions = s.sessions.filter((x) => x.id === session);
     await this.save();
-    this.notify("Your Lazy password was changed", "The password of your Lazy account was changed and your other sessions were signed out. If that was not you, ask for a sign-in code and change it again.");
+    this.notify(`Your ${this.brand} password was changed`, `The password of your ${this.brand} account was changed and your other sessions were signed out. If that was not you, ask for a sign-in code and change it again.`);
     return "ok";
   }
 

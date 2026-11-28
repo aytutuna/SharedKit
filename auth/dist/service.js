@@ -307,7 +307,7 @@ export class AccountService {
             return "bad";
         await previous.port.dropCode("emailold");
         await a.port.dropCode(`email:${s.account}`);
-        if (!(await previous.port.notifyChange(old, `The email of your Lazy account is being changed to ${taken.mailTo}. If that was not you, change your password now and sign the other sessions out.`)))
+        if (!(await previous.port.notifyChange(old, `The email of your ${this.cfg.brand ?? "Lazy"} account is being changed to ${taken.mailTo}. If that was not you, change your password now and sign the other sessions out.`)))
             return "mail-failed";
         // The old address is let go first, so a stop half way leaves an address unbound, never one bound to nothing.
         if (previous.canonical !== a.canonical)
@@ -317,7 +317,7 @@ export class AccountService {
             return "bad";
         }
         await account.setEmail(taken.mailTo, s.session);
-        await a.port.notifyChange(taken.mailTo, `This address is now the email of your Lazy account, which was ${old}.`);
+        await a.port.notifyChange(taken.mailTo, `This address is now the email of your ${this.cfg.brand ?? "Lazy"} account, which was ${old}.`);
         return "ok";
     }
     async export(s) {

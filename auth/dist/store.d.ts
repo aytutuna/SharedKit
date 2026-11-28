@@ -8,6 +8,7 @@ export interface Store<T> {
 export interface Deps {
     codeKey(): string | undefined;
     mailer(): import("./email.ts").Mailer;
+    brand?(): string;
     defer(task: Promise<unknown>): void;
     stages?(): number;
     mailBudget?(charge?: boolean): Promise<boolean>;

@@ -36,6 +36,7 @@ export declare class AddressCore {
     constructor(store: Store<AddressState>, deps: Deps);
     load(): Promise<void>;
     private clock;
+    private get brand();
     private save;
     account(): string | undefined;
     private repair;

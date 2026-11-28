@@ -53,6 +53,7 @@ export declare class AccountCore {
     constructor(store: Store<AccountState>, deps: Deps);
     load(): Promise<void>;
     private clock;
+    private get brand();
     private save;
     private nextWake;
     private notify;

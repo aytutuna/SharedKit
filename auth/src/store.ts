@@ -13,6 +13,8 @@ export interface Deps {
   // The secret that keys the stored code hashes; without it no code can be sent.
   codeKey(): string | undefined;
   mailer(): import("./email.ts").Mailer;
+  // The name the mails give the account, such as "Lazy" in "your Lazy account"; Lazy when absent.
+  brand?(): string;
   // Keeps work such as sending mail running after the answer has gone out.
   defer(task: Promise<unknown>): void;
   // Rounds of password hashing, for work that has to take as long as the real thing.

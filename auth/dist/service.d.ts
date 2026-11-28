@@ -29,6 +29,7 @@ export interface ServiceConfig {
     idKey?: string;
     nonceKey?: string;
     stages?: number;
+    brand?: string;
     sleep?(ms: number): Promise<void>;
     now?(): number;
 }

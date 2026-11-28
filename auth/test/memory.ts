@@ -33,6 +33,7 @@ interface Options {
   idKey?: string;
   mailReady?: boolean;
   data?: Record<string, AppData>;
+  brand?: string;
 }
 
 // A whole account service held in memory: a clock the test moves, a mailbox it reads, mail that can
@@ -50,7 +51,7 @@ export function memoryService(over: Options = {}) {
       mail.push(m);
     },
   };
-  const deps: Deps = { codeKey: () => ("codeKey" in over ? over.codeKey : "test-key"), mailer: () => sender, defer: (p) => void pending.push(p), stages: () => 1, mailBudget: async (charge = true) => (budget.calls++, charge ? budget.left-- > 0 : budget.left > 0), mailBudgetOpen: async () => budget.left > 0, accountExists: async (id) => accounts.get(id)?.store.value !== undefined, now: () => clock.now };
+  const deps: Deps = { brand: over.brand === undefined ? undefined : () => over.brand!, codeKey: () => ("codeKey" in over ? over.codeKey : "test-key"), mailer: () => sender, defer: (p) => void pending.push(p), stages: () => 1, mailBudget: async (charge = true) => (budget.calls++, charge ? budget.left-- > 0 : budget.left > 0), mailBudgetOpen: async () => budget.left > 0, accountExists: async (id) => accounts.get(id)?.store.value !== undefined, now: () => clock.now };
   const addresses = new Map<string, { core: AddressCore; store: MemoryStore<AddressState> }>();
   const accounts = new Map<string, { core: AccountCore; store: MemoryStore<AccountState> }>();
   const identities = new Map<string, { core: IdentityCore; store: MemoryStore<any> }>();
@@ -82,7 +83,7 @@ export function memoryService(over: Options = {}) {
   };
   const service = new AccountService(
     dir,
-    { apps: ["lazysend", "lazyprint"], appleAudiences: "com.lazyscan.lazyscan", googleAudiences: "google-client", keys: kit.keys, idKey: "idKey" in over ? over.idKey : "test-id-key", nonceKey: "nonce-key", stages: 1, sleep: async () => {}, now: () => clock.now },
+    { brand: over.brand, apps: ["lazysend", "lazyprint"], appleAudiences: "com.lazyscan.lazyscan", googleAudiences: "google-client", keys: kit.keys, idKey: "idKey" in over ? over.idKey : "test-id-key", nonceKey: "nonce-key", stages: 1, sleep: async () => {}, now: () => clock.now },
     over.data,
   );
   const flush = async () => {
