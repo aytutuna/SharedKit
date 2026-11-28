@@ -1,0 +1,30 @@
+name: checks
+on:
+  push:
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: python3 -m unittest discover -s checks/notices/tests
+      - run: python3 -m unittest discover -s checks/languages/tests
+  deny:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - id: v
+        run: echo "version=$(cat checks/notices/CARGO_DENY_VERSION)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cargo/bin/cargo-deny
+          key: cargo-deny-${{ steps.v.outputs.version }}-${{ runner.os }}
+      - run: cargo deny --version 2>/dev/null | grep -qx "cargo-deny ${{ steps.v.outputs.version }}" || cargo install cargo-deny --version ${{ steps.v.outputs.version }} --locked
+      - name: baseline loads and passes on a fixture crate
+        run: |
+          mkdir -p "$RUNNER_TEMP/fx/src"
+          printf '[package]\nname = "fx"\nversion = "0.1.0"\nedition = "2021"\n' > "$RUNNER_TEMP/fx/Cargo.toml"
+          : > "$RUNNER_TEMP/fx/src/lib.rs"
+          cargo generate-lockfile --manifest-path "$RUNNER_TEMP/fx/Cargo.toml"
+          cargo deny --manifest-path "$RUNNER_TEMP/fx/Cargo.toml" --config checks/notices/deny.toml check licenses bans sources
