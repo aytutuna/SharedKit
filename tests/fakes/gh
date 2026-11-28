@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Fake gh for the guard tests. Logs every call to $FAKE_LOG and answers from $FAKE_DIR; any call whose
+# arguments are not the exact shape the guard is meant to send fails.
+echo "$*" >> "$FAKE_LOG"
+case "$1 $2" in
+  "api repos/"*)
+    [ "$#" = 4 ] && [ "$3" = --jq ] && [ "$4" = .status ] || { echo "fake gh: bad api call: $*" >&2; exit 99; }
+    case "$2" in repos/o/r/compare/main...*) ;; *) echo "fake gh: bad path: $2" >&2; exit 99 ;; esac
+    cat "$FAKE_DIR/compare"
+    ;;
+  "run list")
+    [ "$3" = -R ] && [ "$4" = o/r ] && [ "$5" = --workflow ] && [ "$7" = --commit ] && [ "$9" = --limit ] && [ "${10}" = 1 ] \
+      && [ "${11}" = --json ] && [ "${12}" = status,conclusion ] && [ "$#" = 12 ] || { echo "fake gh: bad run list: $*" >&2; exit 99; }
+    cat "$FAKE_DIR/run-$6" 2>/dev/null || echo '[]'
+    ;;
+  *) echo "fake gh: unexpected: $*" >&2; exit 99 ;;
+esac
