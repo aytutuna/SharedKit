@@ -67,6 +67,8 @@ $global:runs = @{ 'ci.yml|push' = '[{"conclusion":"failure","createdAt":"2026-11
 Check 'newer dispatch passes' { & $guard -Repo o/r ci.yml } ''
 $global:runs = @{ 'ci.yml|push' = $ok; 'ci.yml|workflow_dispatch' = '[{"conclusion":"failure","createdAt":"2026-11-28T11:00:00Z","status":"completed"}]' }
 Check 'newer dispatch fails' { & $guard -Repo o/r ci.yml } 'not green'
+$global:runs = @{ 'ci.yml|push' = '[{"conclusion":"failure","createdAt":"2026-11-28T11:00:00Z","status":"completed"}]'; 'ci.yml|workflow_dispatch' = $ok }
+Check 'newer push fails' { & $guard -Repo o/r ci.yml } 'not green'
 
 Pop-Location
 Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue

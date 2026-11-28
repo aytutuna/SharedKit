@@ -73,5 +73,8 @@ expect newer-dispatch-passes 0 "on main" -- "$guard" -r o/r ci.yml
 setup identical "$ok"
 echo "$(run completed failure 2026-11-28T11:00:00Z)" > "$FAKE_DIR/run-ci.yml-workflow_dispatch"
 expect newer-dispatch-fails 1 "not green (completed failure)" -- "$guard" -r o/r ci.yml
+setup identical "$(run completed failure 2026-11-28T11:00:00Z)"
+echo "$ok" > "$FAKE_DIR/run-ci.yml-workflow_dispatch"
+expect newer-push-fails 1 "not green (completed failure)" -- "$guard" -r o/r ci.yml
 
 [ "$fails" = 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }
