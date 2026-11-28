@@ -96,6 +96,11 @@ class Adapters(unittest.TestCase):
         code, report = self.run_tool("--format", "json", "--dir", "lang", "--base-file", "shared.json", "--section", "strings")
         self.assertIn("de: 1 placeholders", report)
 
+    def test_json_plural_translation_of_a_key_may_add_the_count(self):
+        base = {"Page removed": langcheck.KeyText("Page removed")}
+        ok = {"Page removed": {"one": "{0} page removed", "other": "{0} pages removed"}}
+        self.assertEqual(langcheck.compare(base, ok), {"missing": [], "extra": [], "empty": [], "placeholders": [], "shape": []})
+
     def test_android_folders_map_to_the_list(self):
         write(self.dir / "res/values/strings.xml", '<resources><string name="a">Hi %1$s</string><string name="t" translatable="false">x</string>'
                                                     '<plurals name="p"><item quantity="one">%d</item><item quantity="other">%d</item></plurals></resources>')

@@ -56,6 +56,10 @@ def pick(table, section):
 
 # adapters: each returns (base messages, {code: messages}) with messages = {key: value}
 
+class KeyText(str):
+    """A base text taken from a key; the translation may be a plural where the key is not."""
+
+
 def read_json(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
@@ -65,7 +69,7 @@ def load_json(repo, args):
     langs = {f.stem: flatten(pick(read_json(f), args.section)) for f in sorted(folder.glob("*.json"))
              if f.stem != "languages" and f != (repo / args.base_file if args.base_file else None)}
     if args.base_file:
-        base = {k: k for k in read_json(repo / args.base_file)}
+        base = {k: KeyText(k) for k in read_json(repo / args.base_file)}
     else:
         base = langs.pop(args.base_lang)
     langs.pop(args.base_lang, None)
@@ -189,7 +193,7 @@ def compare(base, messages):
             continue
         if expected is None or got is None:
             continue
-        if isinstance(expected, dict) != isinstance(got, dict):
+        if isinstance(expected, dict) != isinstance(got, dict) and not isinstance(expected, KeyText):
             problems["shape"].append(f"{key}: plural in one, plain text in the other")
             continue
         if isinstance(got, dict):
@@ -197,7 +201,10 @@ def compare(base, messages):
                 problems["shape"].append(f"{key}: plural without other")
             if any(not v.strip() for v in got.values()):
                 problems["empty"].append(key)
-        if placeholders(expected) != placeholders(got):
+        if isinstance(expected, KeyText) and isinstance(got, dict):
+            if not set(placeholders(expected)) <= set(placeholders(got)):
+                problems["placeholders"].append(f"{key}: {placeholders(expected)} vs {placeholders(got)}")
+        elif placeholders(expected) != placeholders(got):
             problems["placeholders"].append(f"{key}: {placeholders(expected)} vs {placeholders(got)}")
     problems["extra"] = [k for k in messages if k not in base]
     return problems
