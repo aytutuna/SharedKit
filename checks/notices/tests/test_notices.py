@@ -185,7 +185,7 @@ class Others(Scratch):
 
     def test_pins_and_components_fill_in_versions(self):
         text = notices.render("X", {}, pins_text=PINS, components=["onnxruntime"])
-        self.assertIn("onnxruntime-nuget 1.2\n  MIT\n  https://example.org/ort.zip", text)
+        self.assertIn("onnxruntime-nuget 1.24.2\n  MIT\n  https://example.org/ort.zip", text)
         self.assertIn("ONNX Runtime 1.24.2 (MIT)", text)
         self.assertIn("THIRD PARTY SOFTWARE NOTICES AND INFORMATION", text)
         self.assertNotIn("github.com/microsoft/onnxruntime", text)
