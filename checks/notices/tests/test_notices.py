@@ -174,6 +174,19 @@ class Paths(Scratch):
         self.assertEqual(notices.main(args + ["--check"]), 0)
 
 
+class Usage(Scratch):
+    def test_a_component_without_pins_is_a_usage_error(self):
+        with self.assertRaises(SystemExit) as raised:
+            notices.main(["--repo", str(self.dir), "--name", "X", "--component", "onnxruntime"])
+        self.assertEqual(raised.exception.code, 2)
+
+    def test_an_unknown_component_is_a_usage_error(self):
+        write(self.dir / "pins.toml", PINS)
+        with self.assertRaises(SystemExit) as raised:
+            notices.main(["--repo", str(self.dir), "--name", "X", "--pins", "pins.toml", "--component", "nope"])
+        self.assertEqual(raised.exception.code, 2)
+
+
 class Others(Scratch):
     def test_swift_pins_of_both_file_versions(self):
         state = {"version": "1.2.3", "revision": "r"}

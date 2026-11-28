@@ -336,6 +336,12 @@ def main(argv=None):
             return 0
         if not args.format:
             ap.error("--format is required")
+        if args.lang_in_base and not args.base_file:
+            ap.error("--lang-in-base needs --base-file")
+        if args.base_file and args.format == "js" and not args.base_name:
+            ap.error("--base-file with the js format needs --base-name")
+        if args.format == "xcstrings" and not args.file:
+            ap.error("the xcstrings format needs --file")
         return run(args, out)
     finally:
         if args.report:

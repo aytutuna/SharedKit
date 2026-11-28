@@ -256,6 +256,11 @@ def main(argv=None):
     ap.add_argument("--out", help="file to write or check (default <repo>/THIRD-PARTY-NOTICES.txt)")
     ap.add_argument("--check", action="store_true")
     args = ap.parse_args(argv)
+    if args.component and not args.pins:
+        ap.error("--component needs --pins (the shared texts take their versions from it)")
+    for name in args.component:
+        if not (HERE / "components" / f"{name}.txt").is_file():
+            ap.error(f"no shared component text named {name}")
     root = Path(args.root).resolve()
     try:
         groups = collect(args, root)

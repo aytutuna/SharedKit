@@ -172,6 +172,14 @@ class Adapters(unittest.TestCase):
         self.assertIn("(2 keys)", report)
         self.assertIn("tr: 1 empty", report)
 
+    def test_option_combinations_that_cannot_work_are_usage_errors(self):
+        for args in (["--format", "js", "--dir", "lang", "--lang-in-base", "tr=tr"],
+                     ["--format", "js", "--dir", "lang", "--base-file", "i18n.js"],
+                     ["--format", "xcstrings"]):
+            with self.assertRaises(SystemExit) as raised:
+                langcheck.main(["--repo", str(self.dir), *args])
+            self.assertEqual(raised.exception.code, 2, args)
+
     def test_skip_and_alias(self):
         write(self.dir / "i18n.js", "const en = { a: 'A' };")
         write(self.dir / "lang/pt.js", "LANG['pt'] = { a: 'A' };")
