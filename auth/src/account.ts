@@ -278,6 +278,16 @@ export class AccountCore {
     };
   }
 
+  // Every session ends, the caller's included. Deletion starts here, so a device that is still signed in cannot write after the apps have erased.
+  async revokeAll(): Promise<number> {
+    const s = this.s;
+    if (!s || s.sessions.length === 0) return 0;
+    const count = s.sessions.length;
+    s.sessions = [];
+    await this.save();
+    return count;
+  }
+
   async erase(): Promise<{ sessions: number; identities: number }> {
     const gone = { sessions: this.s?.sessions.length ?? 0, identities: this.s?.identities.length ?? 0 };
     await this.store.cancel();

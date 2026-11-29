@@ -6,7 +6,7 @@ type Async<T> = {
     [K in keyof T]: T[K] extends (...a: infer A) => infer R ? (...a: A) => Promise<Awaited<R>> : never;
 };
 export type AddressPort = Async<Pick<AddressCore, "requestSignup" | "requestSignin" | "requestLink" | "requestEmail" | "requestOldCheck" | "notifyChange" | "takeCode" | "dropCode" | "bindAccount" | "unbind" | "account" | "passwordTry" | "passwordGood">>;
-export type AccountPort = Async<Pick<AccountCore, "create" | "exists" | "addIdentity" | "open" | "verifyPassword" | "check" | "alive" | "sessions" | "revoke" | "setPassword" | "authorizeDelete" | "authorizeEmailChange" | "canAsk" | "ask" | "mailAddress" | "setEmail" | "me" | "identityIds" | "export" | "erase">>;
+export type AccountPort = Async<Pick<AccountCore, "create" | "exists" | "addIdentity" | "open" | "verifyPassword" | "check" | "alive" | "sessions" | "revoke" | "setPassword" | "authorizeDelete" | "authorizeEmailChange" | "canAsk" | "ask" | "mailAddress" | "setEmail" | "revokeAll" | "me" | "identityIds" | "export" | "erase">>;
 export type IdentityPort = Async<Pick<IdentityCore, "account" | "bind" | "claim" | "release" | "use" | "erase">>;
 export type OncePort = Async<{
     take(until: number): boolean;
@@ -113,8 +113,8 @@ export declare class AccountService {
     } | {
         ok: true;
         deleted: {
-            apps: Record<string, unknown>;
             sessions: number;
+            apps: Record<string, unknown>;
             identities: number;
             account: boolean;
         };

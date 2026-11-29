@@ -333,8 +333,10 @@ export class AccountService {
         const ok = await acct.authorizeDelete(s.fresh, typeof password === "string" ? password : undefined);
         if (ok !== "ok")
             return { ok: false, why: ok };
-        // Apps go first: one that cannot finish leaves the account as it was, still reachable by every
-        // sign-in method, so the person can sign in and delete again.
+        // Sessions end first, so another signed-in device cannot write app data after its erase. Then the
+        // apps: one that cannot finish leaves the account as it was, with every sign-in method still
+        // there, so the person signs in again and deletes again.
+        const revoked = await acct.revokeAll();
         const apps = {};
         for (const [k, d] of Object.entries(this.data))
             apps[k] = await d.erase(s.account);
@@ -347,6 +349,6 @@ export class AccountService {
         for (const id of await acct.identityIds())
             await this.dir.identity(id).erase();
         const own = await acct.erase();
-        return { ok: true, deleted: { account: true, ...own, apps } };
+        return { ok: true, deleted: { account: true, ...own, sessions: Math.max(own.sessions, revoked), apps } };
     }
 }

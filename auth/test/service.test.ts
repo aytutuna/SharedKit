@@ -835,4 +835,41 @@ describe("export and deletion", () => {
     expect(again.ok).toBe(true);
     expect((await rig.service.session(header(again)))!.account).not.toBe(s.account);
   });
+
+  it("ends every session before an app erases, and a failed erase stays retryable by signing in again", async () => {
+    let failing = true;
+    const seen: (boolean)[] = [];
+    let other: string | undefined;
+    rig = memoryService({
+      data: {
+        usage: {
+          erase: async () => {
+            // Another device still holding a session must not get through while apps erase.
+            seen.push((await rig.service.session(`Bearer ${other}`)) !== undefined);
+            if (failing) throw new Error("down");
+            return { gone: true };
+          },
+          export: async () => ({}),
+        },
+      },
+    });
+    const r = await signUp();
+    const s = (await rig.service.session(header(r)))!;
+    await rig.service.signinPassword(email, PASSWORD, OTHER).then((o) => {
+      if (!o.ok) throw new Error("second device");
+      other = o.token;
+    });
+    expect(await rig.service.session(`Bearer ${other}`)).toBeDefined();
+    await expect(rig.service.delete(s, PASSWORD)).rejects.toThrow("down");
+    expect(seen).toEqual([false]);
+    expect(await rig.service.session(header(r))).toBeUndefined();
+    expect(await rig.service.session(`Bearer ${other}`)).toBeUndefined();
+    // The account itself is still there: sign in again and delete.
+    failing = false;
+    const again = await rig.service.signinPassword(email, PASSWORD, LOGIN);
+    if (!again.ok) throw new Error("sign-in after the failure");
+    const s2 = (await rig.service.session(`Bearer ${again.token}`))!;
+    expect(s2.account).toBe(s.account);
+    expect(await rig.service.delete(s2, PASSWORD)).toMatchObject({ ok: true, deleted: { account: true, apps: { usage: { gone: true } } } });
+  });
 });

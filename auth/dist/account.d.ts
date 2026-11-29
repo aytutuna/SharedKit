@@ -114,6 +114,7 @@ export declare class AccountCore {
             seen: number;
         }[];
     } | undefined;
+    revokeAll(): Promise<number>;
     erase(): Promise<{
         sessions: number;
         identities: number;

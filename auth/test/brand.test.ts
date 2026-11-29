@@ -109,6 +109,8 @@ describe("delete order", () => {
     if (!first.ok) throw new Error("apple");
     const s = (await rig.service.session(`Bearer ${first.token}`))!;
     await expect(rig.service.delete(s)).rejects.toThrow("down");
+    // The failed attempt already ended the session, so the person signs in again.
+    expect(await rig.service.session(`Bearer ${first.token}`)).toBeUndefined();
     const again = await apple();
     if (!again.ok) throw new Error("sign-in after the failure");
     failing = false;

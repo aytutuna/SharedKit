@@ -14,7 +14,7 @@ type Async<T> = { [K in keyof T]: T[K] extends (...a: infer A) => infer R ? (...
 // itself fits. Each object has to take one call at a time, as a Durable Object does: the cores read,
 // wait and then write, so a store that runs calls side by side needs a lock around each object.
 export type AddressPort = Async<Pick<AddressCore, "requestSignup" | "requestSignin" | "requestLink" | "requestEmail" | "requestOldCheck" | "notifyChange" | "takeCode" | "dropCode" | "bindAccount" | "unbind" | "account" | "passwordTry" | "passwordGood">>;
-export type AccountPort = Async<Pick<AccountCore, "create" | "exists" | "addIdentity" | "open" | "verifyPassword" | "check" | "alive" | "sessions" | "revoke" | "setPassword" | "authorizeDelete" | "authorizeEmailChange" | "canAsk" | "ask" | "mailAddress" | "setEmail" | "me" | "identityIds" | "export" | "erase">>;
+export type AccountPort = Async<Pick<AccountCore, "create" | "exists" | "addIdentity" | "open" | "verifyPassword" | "check" | "alive" | "sessions" | "revoke" | "setPassword" | "authorizeDelete" | "authorizeEmailChange" | "canAsk" | "ask" | "mailAddress" | "setEmail" | "revokeAll" | "me" | "identityIds" | "export" | "erase">>;
 export type IdentityPort = Async<Pick<IdentityCore, "account" | "bind" | "claim" | "release" | "use" | "erase">>;
 
 export type OncePort = Async<{ take(until: number): boolean }>;
@@ -349,8 +349,10 @@ export class AccountService {
     const acct = this.dir.account(s.account);
     const ok = await acct.authorizeDelete(s.fresh, typeof password === "string" ? password : undefined);
     if (ok !== "ok") return { ok: false as const, why: ok };
-    // Apps go first: one that cannot finish leaves the account as it was, still reachable by every
-    // sign-in method, so the person can sign in and delete again.
+    // Sessions end first, so another signed-in device cannot write app data after its erase. Then the
+    // apps: one that cannot finish leaves the account as it was, with every sign-in method still
+    // there, so the person signs in again and deletes again.
+    const revoked = await acct.revokeAll();
     const apps: Record<string, unknown> = {};
     for (const [k, d] of Object.entries(this.data)) apps[k] = await d.erase(s.account);
     // The address next: a stop half way leaves an account nobody can reach by email, which a
@@ -360,7 +362,7 @@ export class AccountService {
     if (a) await a.port.unbind(s.account);
     for (const id of await acct.identityIds()) await this.dir.identity(id).erase();
     const own = await acct.erase();
-    return { ok: true as const, deleted: { account: true, ...own, apps } };
+    return { ok: true as const, deleted: { account: true, ...own, sessions: Math.max(own.sessions, revoked), apps } };
   }
 }
 
