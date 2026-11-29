@@ -1,0 +1,90 @@
+name: App Store Connect upload
+description: Archives an app (unless an archive is given), signs it on export with the team API key and uploads it.
+inputs:
+  platform:
+    description: ios or macos. Only used when this action makes the archive.
+    default: ios
+  project:
+    description: Xcode project to archive.
+  scheme:
+    description: Scheme to archive.
+  archive:
+    description: An existing .xcarchive to upload. When empty the action archives project and scheme first.
+  archive-path:
+    description: Where the action writes the archive it makes.
+    default: ${{ runner.temp }}/app.xcarchive
+  build-number:
+    default: ${{ github.run_number }}
+  entitlements:
+    description: iOS only. Lines of "<bundle path inside Applications>=<entitlements file>" to sign ad hoc after the archive.
+  xcodegen-spec:
+    description: Runs xcodegen on this spec before archiving.
+  xcodegen-version:
+    default: 2.46.0
+  xcodegen-sha256:
+    default: 4d9e34b62172d645eed6457cac13fc222569974098ef4ee9c3368bedf0196806
+  export-options:
+    description: An ExportOptions plist. Without it one with cloud-managed signing is written.
+  manual-signing:
+    description: Set to true when export-options names its own certificate and profile.
+    default: 'false'
+  team-id:
+    description: The Apple team id.
+    required: true
+  key-id:
+    required: true
+  issuer-id:
+    required: true
+  private-key:
+    description: The text of the AuthKey .p8 file.
+    required: true
+  dry-run:
+    description: Print the commands and run nothing.
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - if: inputs.xcodegen-spec != ''
+      shell: bash
+      env:
+        VERSION: ${{ inputs.xcodegen-version }}
+        SHA256: ${{ inputs.xcodegen-sha256 }}
+        SPEC: ${{ inputs.xcodegen-spec }}
+        DRY: ${{ inputs.dry-run }}
+      run: |
+        if [ "$DRY" = true ]; then echo "+ xcodegen generate --spec $SPEC"; exit 0; fi
+        bash "$GITHUB_ACTION_PATH/../../release/install_xcodegen.sh" "$VERSION" "$SHA256"
+        export PATH="$RUNNER_TEMP/xcodegen-$VERSION/xcodegen/bin:$PATH"
+        xcodegen generate --spec "$SPEC"
+    - if: inputs.archive == ''
+      shell: bash
+      env:
+        PLATFORM: ${{ inputs.platform }}
+        PROJECT: ${{ inputs.project }}
+        SCHEME: ${{ inputs.scheme }}
+        ARCHIVE: ${{ inputs.archive-path }}
+        NUMBER: ${{ inputs.build-number }}
+        TEAM: ${{ inputs.team-id }}
+        ENTITLEMENTS: ${{ inputs.entitlements }}
+        DRY: ${{ inputs.dry-run }}
+      run: |
+        args=(--platform "$PLATFORM" --project "$PROJECT" --scheme "$SCHEME" --archive "$ARCHIVE" --build-number "$NUMBER" --team "$TEAM")
+        while IFS= read -r line; do [ -z "$line" ] || args+=(--entitlements "$line"); done <<< "$ENTITLEMENTS"
+        [ "$DRY" != true ] || args+=(--dry-run)
+        bash "$GITHUB_ACTION_PATH/../../release/asc_archive.sh" "${args[@]}"
+    - shell: bash
+      env:
+        ARCHIVE: ${{ inputs.archive || inputs.archive-path }}
+        OPTIONS: ${{ inputs.export-options }}
+        MANUAL: ${{ inputs.manual-signing }}
+        TEAM: ${{ inputs.team-id }}
+        DRY: ${{ inputs.dry-run }}
+        APPSTORE_KEY_ID: ${{ inputs.key-id }}
+        APPSTORE_ISSUER_ID: ${{ inputs.issuer-id }}
+        APPSTORE_PRIVATE_KEY: ${{ inputs.private-key }}
+      run: |
+        args=(--archive "$ARCHIVE" --team "$TEAM")
+        [ -z "$OPTIONS" ] || args+=(--export-options "$OPTIONS")
+        [ "$MANUAL" != true ] || args+=(--manual-signing)
+        [ "$DRY" != true ] || args+=(--dry-run)
+        bash "$GITHUB_ACTION_PATH/../../release/asc_upload.sh" "${args[@]}"

@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+{ printf '%s' hdiutil; printf ' %s' "$@"; echo; } >> "$FAKE_LOG"
+eval "last=\${$#}"
+echo dmg > "$last"

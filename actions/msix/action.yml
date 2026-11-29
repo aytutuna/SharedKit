@@ -1,0 +1,37 @@
+name: Microsoft Store package
+description: Packs self-contained publish folders into a Store .msixupload with make_msix.ps1. Apps that need a stage hook or a languages file check out the kit at a pinned commit and call the script themselves.
+inputs:
+  name:
+    description: App name as used in file names, such as LazyPrint.
+    required: true
+  x64:
+    description: Publish folder for x64.
+  arm64:
+    description: Publish folder for arm64.
+  out:
+    required: true
+  identity-name:
+  publisher:
+  publisher-display-name:
+  allow-placeholders:
+    description: Build with the manifest's placeholder identity, to check that it packs.
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - shell: powershell
+      env:
+        NAME: ${{ inputs.name }}
+        X64: ${{ inputs.x64 }}
+        ARM64: ${{ inputs.arm64 }}
+        OUT: ${{ inputs.out }}
+        STORE_IDENTITY_NAME: ${{ inputs.identity-name }}
+        STORE_PUBLISHER: ${{ inputs.publisher }}
+        STORE_PUBLISHER_DISPLAY_NAME: ${{ inputs.publisher-display-name }}
+        PLACEHOLDERS: ${{ inputs.allow-placeholders }}
+      run: |
+        $params = @{ Name = $env:NAME; Out = $env:OUT }
+        if ($env:X64) { $params.X64 = $env:X64 }
+        if ($env:ARM64) { $params.Arm64 = $env:ARM64 }
+        if ($env:PLACEHOLDERS -eq 'true') { $params.AllowPlaceholders = $true }
+        & (Join-Path $env:GITHUB_ACTION_PATH '..\..\release\make_msix.ps1') @params

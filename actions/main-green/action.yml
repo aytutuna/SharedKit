@@ -1,0 +1,24 @@
+name: Tested main
+description: Fails unless the commit is on main, the tree is clean and the named workflows succeeded for it.
+inputs:
+  workflows:
+    description: Workflow files that must be green, space separated, such as "ci.yml swift.yml".
+    required: true
+  repo:
+    default: ${{ github.repository }}
+  sha:
+    default: ${{ github.sha }}
+  token:
+    default: ${{ github.token }}
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        REPO: ${{ inputs.repo }}
+        SHA: ${{ inputs.sha }}
+        WORKFLOWS: ${{ inputs.workflows }}
+      run: |
+        # shellcheck disable=SC2086
+        bash "$GITHUB_ACTION_PATH/../../release/check_main_green.sh" -r "$REPO" -s "$SHA" $WORKFLOWS

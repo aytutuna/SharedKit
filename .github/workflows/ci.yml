@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  shell:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Shell tests
+        run: |
+          set -e
+          for t in tests/test_*.sh; do echo "== $t"; bash "$t"; done
+
+  powershell:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: PowerShell tests
+        shell: pwsh
+        run: |
+          foreach ($t in Get-ChildItem tests -Filter test_*.ps1) { Write-Host "== $t"; & $t.FullName; if ($LASTEXITCODE) { exit 1 } }
+
+  actions:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      # The guard has to refuse here: off main this commit is not on main, and on main the ci.yml run
+      # for it is still in progress. Either way that shows the action finds its script, reaches the
+      # API with the token and reads the answer.
+      - id: guard
+        continue-on-error: true
+        uses: ./actions/main-green
+        with:
+          workflows: ci.yml
+      - name: Guard refused
+        run: test "${{ steps.guard.outcome }}" = failure
+      - name: Upload dry run
+        uses: ./actions/appstore-upload
+        with:
+          platform: macos
+          project: mac/App.xcodeproj
+          scheme: App
+          xcodegen-spec: mac/project.yml
+          team-id: TEAM123456
+          key-id: KEY1
+          issuer-id: ISSUER1
+          private-key: not-a-key
+          dry-run: 'true'
+      - name: Mac download dry run
+        uses: ./actions/mac-download
+        with:
+          app: App.app
+          name: App
+          version: '1.0'
+          out: ${{ runner.temp }}/out
+          cert-p12-base64: ZmFrZQ==
+          cert-password: pw
+          key-id: KEY1
+          issuer-id: ISSUER1
+          private-key: not-a-key
+          dry-run: 'true'

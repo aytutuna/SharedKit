@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+{ printf '%s' xcrun; printf ' %s' "$@"; echo; } >> "$FAKE_LOG"
+if [ "$1 $2" = "notarytool submit" ]; then
+  echo "  id: 1234-abcd"
+  echo "  status: ${FAKE_NOTARY:-Accepted}"
+fi

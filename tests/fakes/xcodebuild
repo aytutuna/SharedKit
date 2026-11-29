@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Fake xcodebuild: logs its arguments, and for an export records the key file and plist it was given.
+{ printf '%s' xcodebuild; printf ' %s' "$@"; echo; } >> "$FAKE_LOG"
+if [ "$1" = -exportArchive ]; then
+  while [ $# -gt 0 ]; do
+    case $1 in
+      -authenticationKeyPath) cat "$2" > "$FAKE_LOG.key"; echo "$2" > "$FAKE_LOG.keypath" ;;
+      -exportOptionsPlist) cp "$2" "$FAKE_LOG.plist" ;;
+    esac
+    shift
+  done
+fi

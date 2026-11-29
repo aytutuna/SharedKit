@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+{ printf '%s' security; printf ' %s' "$@"; echo; } >> "$FAKE_LOG"
+if [ "$1 $2 $3" = "list-keychains -d user" ] && [ "$#" = 3 ]; then
+  echo '    "/Users/x/Library/Keychains/login.keychain-db"'
+fi
