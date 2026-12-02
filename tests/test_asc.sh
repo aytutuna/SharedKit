@@ -54,4 +54,15 @@ check missing-secret "$([ $? = 1 ] && grep -q 'Missing secrets: APPSTORE_PRIVATE
 bash "$bin/asc_upload.sh" --archive x 2>/dev/null
 check needs-team "$([ $? = 2 ]; echo $?)"
 
+: > "$FAKE_LOG"
+bash "$bin/asc_archive.sh" --platform macos --project m.xcodeproj --scheme M --archive "$tmp/M2.xcarchive" --build-number 3 --team T --derived-data "$tmp/dd dir"
+check archive-derived-data "$(logged "xcodebuild archive -project m.xcodeproj -scheme M -configuration Release -destination generic/platform=macOS -archivePath $tmp/M2.xcarchive -derivedDataPath $tmp/dd dir CURRENT_PROJECT_VERSION=3 DEVELOPMENT_TEAM=T CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO"; echo $?)"
+
+: > "$FAKE_LOG"
+printf 'filekey
+' > "$tmp/AuthKey_K2.p8"
+env -u APPSTORE_PRIVATE_KEY -u APPSTORE_KEY_ID -u APPSTORE_ISSUER_ID bash "$bin/asc_upload.sh" --archive x.xcarchive --team T --key-file "$tmp/AuthKey_K2.p8" --key-id K2 --issuer-id I2 --export-dir e
+check key-file-used "$(grep -q "^xcodebuild -exportArchive .* -authenticationKeyPath $tmp/AuthKey_K2.p8 -authenticationKeyID K2 -authenticationKeyIssuerID I2\$" "$FAKE_LOG"; echo $?)"
+check key-file-kept "$([ -e "$tmp/AuthKey_K2.p8" ]; echo $?)"
+
 [ "$fails" = 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }

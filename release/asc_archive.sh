@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Archives an app for App Store Connect without signing it for real; asc_upload.sh signs on export.
 #   asc_archive.sh --platform ios|macos --project <.xcodeproj> --scheme <name> --archive <.xcarchive>
-#       --build-number <n> --team <id> [--entitlements <path in Applications>=<file>]... [--dry-run]
+#       --build-number <n> --team <id> [--derived-data <dir>] [--entitlements <path in Applications>=<file>]... [--dry-run]
 # iOS archives with signing off, then signs the listed bundles ad hoc with their entitlements, since an
 # unsigned build drops them; the export keeps the app group. The Mac archive is signed ad hoc, which
 # keeps the sandbox entitlements. Neither needs a profile or a registered device on the runner.
 set -euo pipefail
 
-platform= project= scheme= archive= number= team= dry=
+platform= project= scheme= archive= number= team= dry= dd=
 ents=()
 while [ $# -gt 0 ]; do
   case $1 in
@@ -17,6 +17,7 @@ while [ $# -gt 0 ]; do
     --archive) archive=$2; shift 2 ;;
     --build-number) number=$2; shift 2 ;;
     --team) team=$2; shift 2 ;;
+    --derived-data) dd=$2; shift 2 ;;
     --entitlements) ents+=("$2"); shift 2 ;;
     --dry-run) dry=1; shift ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
@@ -48,6 +49,7 @@ run xcodebuild archive \
   -configuration Release \
   -destination "$dest" \
   -archivePath "$archive" \
+  ${dd:+-derivedDataPath "$dd"} \
   CURRENT_PROJECT_VERSION="$number" \
   DEVELOPMENT_TEAM="$team" \
   "${signing[@]}"
