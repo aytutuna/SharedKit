@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Prints the id of the repo's own iOS Simulator, made on first use and booted.
+# Prints the id of the repo's own iOS Simulator, made on first use. The caller boots it after setting its
+# shutdown trap (xcrun simctl bootstatus <id> -b) and shuts down only that device when done.
 #   sim.sh <name> <device type name> <iOS version>      e.g. sim.sh "Lazy Send CI" "iPhone 17 Pro Max" 26.5
-# The caller shuts down only that device when it is done: xcrun simctl shutdown <id>.
 set -euo pipefail
 
 name=$1 type=$2 version=$3
@@ -15,5 +15,4 @@ for d in json.load(sys.stdin)["devices"].get(runtime, []):
         break
 ' "$name" "$runtime")
 [ -n "$udid" ] || udid=$(xcrun simctl create "$name" "$type" "$runtime")
-xcrun simctl bootstatus "$udid" -b >&2
 echo "$udid"
