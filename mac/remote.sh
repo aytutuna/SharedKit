@@ -10,7 +10,9 @@ SHAREDKIT=$(cd "$(dirname "$0")/.." && pwd)
 export SHAREDKIT
 # File descriptor 3 carries the PC's answers to gate.sh; the job itself reads nothing.
 exec 3<&0 0</dev/null
-trap 'rm -rf "$SHAREDKIT"' EXIT
+# Only the folder run.sh made is removed, never whatever the script happens to sit in.
+drop_kit() { case $SHAREDKIT in */_sharedkit-*) rm -rf "$SHAREDKIT" ;; esac; }
+trap drop_kit EXIT
 trap 'exit 143' HUP TERM INT
 
 export CARGO_HOME=$HOME/tools/rust/cargo RUSTUP_HOME=$HOME/tools/rust/rustup
@@ -25,7 +27,7 @@ esac
 if [ -n "$upload" ]; then
   dir=$HOME/ci/$repo-upload
   export CARGO_TARGET_DIR=$HOME/ci/target/$repo-upload
-  trap 'rm -rf "$SHAREDKIT" "$CARGO_TARGET_DIR" "$dir/.scratch" "$dir/kit"' EXIT
+  trap 'drop_kit; rm -rf "$CARGO_TARGET_DIR" "$dir/.scratch" "$dir/kit"' EXIT
 else
   dir=$HOME/ci/$repo
   export CARGO_TARGET_DIR=$HOME/ci/target/$repo
@@ -39,7 +41,7 @@ cd "$dir"
 # Build caches and generated projects stay between test runs.
 printf '.scratch/\nkit/\n*.xcodeproj/\n' > .git/info/exclude
 # Only branches of the repo itself count: a commit that is only in a fork or a pull request is refused.
-git fetch -q origin '+refs/heads/*:refs/remotes/origin/*'
+git fetch -q --prune origin '+refs/heads/*:refs/remotes/origin/*'
 git cat-file -e "$sha^{commit}" 2>/dev/null && [ -n "$(git branch -r --contains "$sha")" ] \
   || { echo "${sha:0:7} is not on any branch of $repo" >&2; exit 2; }
 git checkout -q -f --detach "$sha"

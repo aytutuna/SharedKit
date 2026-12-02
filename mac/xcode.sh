@@ -12,3 +12,4 @@ done
 export DEVELOPER_DIR
 reported=$(xcodebuild -version)
 [ "${reported%%$'\n'*}" = "Xcode $want" ] || { echo "xcodebuild reports ${reported%%$'\n'*}, not Xcode $want" >&2; return 1; }
+echo "${reported%%$'\n'*}"

@@ -23,7 +23,7 @@ expect() { # <pass|stop> <label> <compare> <status> <checks> [ignore] [ci run]
 }
 green='windows\tcompleted\tsuccess\nandroid\tcompleted\tskipped\n'
 expect pass "green main" identical 'mac/test success\n' "$green"
-expect stop "main moved on" ahead 'mac/test success\n' "$green"
+expect stop "a commit that is not on main" ahead 'mac/test success\n' "$green"
 expect stop "mac tests red" identical 'mac/test failure\n' "$green"
 expect stop "no mac tests" identical '' "$green"
 expect stop "red check" identical 'mac/test success\n' 'windows\tcompleted\tfailure\n'
