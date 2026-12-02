@@ -77,22 +77,27 @@ fi
 
 kit='~/ci/_sharedkit-'$$
 say "== $repo ${sha:0:7} $job on $host, SharedKit ${kit_sha:0:7}, $(date)"
-tar -C "$root" -cf - release mac | ssh -o ServerAliveInterval=30 "$host" "rm -rf $kit && mkdir -p $kit && tar -C $kit -xf -" || { finish failure "Mac $job could not start"; exit 255; }
+git -C "$root" archive HEAD release mac | ssh -o ServerAliveInterval=30 "$host" "rm -rf $kit && mkdir -p $kit && tar -C $kit -xf -" || { finish failure "Mac $job could not start"; exit 255; }
 say "waiting for the Mac locks"
 q_repo=$(printf '%q' "$repo") q_job=$(printf '%q' "$job")
-remote="lockf -k ~/ci/$q_repo.lock lockf -k ~/apple-ci.lock perl $kit/mac/watchdog.pl $limit caffeinate -i env MAC_BUILD_BASE=$base bash $kit/mac/remote.sh $q_repo $sha $q_job; rc=\$?; rm -rf $kit; exit \$rc"
+token=$$-$RANDOM-$(date +%s)
+remote="lockf -k ~/ci/$q_repo.lock lockf -k ~/apple-ci.lock perl $kit/mac/watchdog.pl $limit caffeinate -i env MAC_BUILD_BASE=$base MAC_GATE_TOKEN=$token bash $kit/mac/remote.sh $q_repo $sha $q_job; rc=\$?; rm -rf $kit; exit \$rc"
 
-# The Mac asks for the upload checks again by printing @@GATE@@ and waits for go or stop on its input.
+# The Mac asks for the upload checks again by printing @@GATE@@ <token> and waits for go <token> or stop <token>
+# on its input. The coprocess descriptors are copied because bash closes its own when it reaps ssh, which would
+# lose the end of the output; a write to a Mac that is gone must not kill this script.
+trap '' PIPE
 coproc MAC { ssh -o ServerAliveInterval=30 "$host" "$remote" 2>&1; }
 mac_pid=$MAC_PID
-while IFS= read -r line <&"${MAC[0]}"; do
-  if [ "$line" = "@@GATE@@" ]; then
+exec {mac_out}<&"${MAC[0]}" {mac_in}>&"${MAC[1]}"
+while IFS= read -r line <&"$mac_out"; do
+  if [ "$line" = "@@GATE@@ $token" ]; then
     if green >> "$log" 2>&1; then
       say "== upload checks passed again"
-      echo go >&"${MAC[1]}"
+      echo "go $token" >&"$mac_in" || true
     else
       say "== upload checks failed"
-      echo stop >&"${MAC[1]}"
+      echo "stop $token" >&"$mac_in" || true
     fi
   else
     printf '%s\n' "$line"
