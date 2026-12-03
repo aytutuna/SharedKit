@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Runs mac/run.sh with a stand-in ssh that plays the Mac (FAKE_MAC) and a stand-in gh.
 set -u
+# run.sh runs on the PC and needs bash 4 for coproc; the Mac's own bash is 3.2.
+if [ "${BASH_VERSINFO[0]}" -lt 4 ]; then echo "skip: run.sh needs bash 4"; exit 0; fi
 here=$(cd "$(dirname "$0")" && pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
