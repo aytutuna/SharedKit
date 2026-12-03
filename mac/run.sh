@@ -81,7 +81,7 @@ git -C "$root" archive HEAD release mac | ssh -o ServerAliveInterval=30 "$host" 
 say "waiting for the Mac locks"
 q_repo=$(printf '%q' "$repo") q_job=$(printf '%q' "$job")
 token=$$-$RANDOM-$(date +%s)
-remote="lockf -k ~/ci/$q_repo.lock lockf -k ~/apple-ci.lock perl $kit/mac/watchdog.pl $limit caffeinate -i env MAC_BUILD_BASE=$base MAC_GATE_TOKEN=$token bash $kit/mac/remote.sh $q_repo $sha $q_job; rc=\$?; rm -rf $kit; exit \$rc"
+remote="lockf -k ~/ci/$q_repo.lock lockf -k ~/apple-ci.lock perl $kit/mac/watchdog.pl $limit nice -n 10 caffeinate -i env MAC_BUILD_BASE=$base MAC_GATE_TOKEN=$token bash $kit/mac/remote.sh $q_repo $sha $q_job; rc=\$?; rm -rf $kit; exit \$rc"
 
 # The Mac asks for the upload checks again by printing @@GATE@@ <token> and waits for go <token> or stop <token>
 # on its input. The coprocess descriptors are copied because bash closes its own when it reaps ssh, which would

@@ -38,4 +38,24 @@ perl "$dog" 1 bash -c 'sleep 60 & echo $! > '"$tmp"'/child3; wait' 2>&-
 check closed-stderr-rc "$([ $? = 124 ]; echo $?)"
 sleep 1
 check closed-stderr-child-gone "$(! alive "$(cat "$tmp/child3")"; echo $?)"
+# Workers that leave the group (as test runners start them) go too, on a stop and after a normal exit. Needs a ps
+# that reports start times (macOS, Linux); Git Bash's does not.
+if ps -axo pid=,ppid=,lstart= >/dev/null 2>&1; then
+  away='perl -MPOSIX -e "POSIX::setsid(); exec q(sleep), 60" & echo $! >'
+  perl "$dog" 60 bash -c "$away $tmp/away1; wait" &
+  dogpid=$!
+  until [ -s "$tmp/away1" ]; do sleep 0.2; done
+  sleep 1
+  kill -HUP "$dogpid"
+  wait "$dogpid" 2>/dev/null
+  sleep 1
+  check hup-detached-worker-gone "$(! alive "$(cat "$tmp/away1")"; echo $?)"
+
+  perl "$dog" 60 bash -c "$away $tmp/away2; sleep 6; exit 3"
+  check leftover-rc "$([ $? = 3 ]; echo $?)"
+  sleep 1
+  check leftover-worker-gone "$(! alive "$(cat "$tmp/away2")"; echo $?)"
+else
+  echo "skip: this ps reports no start times"
+fi
 exit $((fails > 0))
